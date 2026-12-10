@@ -1,14 +1,18 @@
 .slideshow-container {
   position: relative;
   margin: auto;
-  width: calc(100% + 25px);
+  width: 100%;
   height: 491px; /* for skeleton */
   /* border-radius: var(--border-radius); */
 }
 
+.slideshow-container .slideshow-viewport {
+  overflow: hidden;
+  border-radius: var(--border-radius);
+}
+
 .slideshow-wrapper {
   display: flex;
-  padding-right: 25px;
   transition: transform 1s ease;
 }
 
@@ -111,7 +115,6 @@
   position: relative;
   width: 100%;
   flex-shrink: 0;
-  margin-right: 25px;
   overflow: hidden;
   border-radius: var(--border-radius);
 }
@@ -126,6 +129,8 @@
   width: 10px;
   height: 10px;
   margin: 0 5px;
+  padding: 0;
+  border: none;
   background-color: var(--font-3);
   border-radius: 100%;
   display: inline-block;
@@ -134,4 +139,19 @@
 
 .dot.active {
   background-color: var(--font-1);
+}
+
+.dot:hover:not(.active) {
+  background-color: var(--font-2);
+}
+
+.dot:focus-visible {
+  outline: 2px solid var(--font-1);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slideshow-wrapper {
+    transition: none;
+  }
 }

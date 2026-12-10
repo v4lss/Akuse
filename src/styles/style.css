@@ -29,6 +29,7 @@
   --shadow-cover: black 0px 30px 20px -20px;
 
   --height-window-controls: 25px;
+  --height-navbar: 64px;
 }
 
 /* Scrollbar */
@@ -89,9 +90,7 @@ body {
   border-radius: 5px;
 }
 
-.main-container.lifted {
-  padding-bottom: 120px;
-}
+
 
 img {
   display: block;
@@ -120,8 +119,8 @@ img {
   overflow-x: hidden;
   overflow-y: auto;
 
-  /* window controls */
-  padding-top: 22px;
+  /* window controls + top bar */
+  padding-top: calc(var(--height-window-controls) + var(--height-navbar) + 8px);
   /* margin-bottom: 200px; */
 }
 
@@ -492,24 +491,74 @@ main .entries-container .anime-entry {
 .settings-page {
   position: relative;
   display: flex;
-  gap: 20px;
-  margin-left: -20px;
-  width: calc(100% + 40px);
-  height: 100%;
-  background: var(--color-1);
-  border-radius: var(--border-radius);
+  align-items: flex-start;
+  gap: 40px;
+  margin-top: 10px;
 }
 
+/* sections: a plain list of buttons; the open one gets a filled row */
 .settings-page .left {
   display: flex;
   flex-direction: column;
-  width: 300px;
+  flex-shrink: 0;
+  width: 240px;
 }
 
-.settings-page .right {
+.settings-page .settings-sections {
   display: flex;
   flex-direction: column;
-  width: 100%;
+  gap: 4px;
+  margin-bottom: 20px;
+}
+
+.settings-page .settings-sections button {
+  min-height: 44px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--font-2);
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--transition), color var(--transition);
+}
+
+.settings-page .settings-sections button:hover {
+  background-color: var(--color-2);
+  color: var(--font-1);
+}
+
+.settings-page .settings-sections button.active {
+  background-color: var(--color-3);
+  color: var(--font-1);
+  font-weight: 700;
+}
+
+.settings-page .settings-sections button:focus-visible {
+  outline: 2px solid var(--font-1);
+  outline-offset: 2px;
+}
+
+/* options: one panel, rows split by hairlines instead of separate boxes */
+.settings-page .right {
+  flex: 1;
+  min-width: 0;
+  max-width: 900px;
+}
+
+.settings-page .right h2 {
+  margin: 0 0 16px;
+  font-size: 1.3rem;
+  color: var(--font-1);
+}
+
+.settings-page .right > .show {
+  border: 1px solid var(--color-3);
+  border-radius: var(--border-radius);
+  background-color: var(--color-2);
 }
 
 .settings-page span.new-item {
@@ -527,46 +576,52 @@ main .entries-container .anime-entry {
 .settings-page .item {
   display: flex;
   align-items: center;
-  /* padding: 10px 20px; */
-  padding: 0 20px;
-  min-height: 52px;
+  gap: 24px;
+  min-height: 64px;
+  padding: 10px 20px;
   color: var(--font-1);
-  margin-bottom: 12px;
-  background-color: var(--color-3);
-  border-radius: var(--border-radius);
-  transition: 0.1s linear;
+  font-size: 0.95rem;
+  line-height: 1.4;
 }
 
-.settings-page .item.clickable {
-  cursor: pointer;
+.settings-page .right > .show > .item + .item {
+  border-top: 1px solid var(--color-3);
 }
 
-.settings-page .item.disabled {
-  color: var(--font-2);
-  background-color: transparent;
-}
-
-.settings-page .item.disabled:hover {
-  color: var(--font-1);
-  background-color: var(--color-2);
-}
-
-.settings-page .item.disabled:active {
-  color: var(--font-1);
-  filter: brightness(0.95);
+.settings-page .item p {
+  margin: 0;
 }
 
 .settings-page .item label {
+  flex-shrink: 0;
   margin-left: auto;
 }
 
 .settings-page .version {
-  margin-left: 20px;
-  margin-right: 20px;
-  padding-top: 10px;
+  padding: 12px 16px 0;
   font-size: 0.85rem;
   color: var(--font-3);
   border-top: 1px solid var(--color-3);
+}
+
+.settings-page .version p {
+  margin: 0 0 4px;
+}
+
+@media (max-width: 900px) {
+  .settings-page {
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .settings-page .left {
+    width: 100%;
+  }
+
+  .settings-page .settings-sections {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
 }
 
 .settings-page form {

@@ -310,6 +310,7 @@ const Slideshow: React.FC<SlideshowProps> = ({
       {/* <h1>Discover</h1> */}
       {listAnimeData ? (
         <div className="slideshow-container">
+          <div className="slideshow-viewport">
           <div
             className="slideshow-wrapper show-opacity"
             style={{ transform: `translateX(-${currentIndex * 100}%)` }}
@@ -324,14 +325,18 @@ const Slideshow: React.FC<SlideshowProps> = ({
                 />
               ))}
           </div>
+          </div>
           <div className="dot-container">
             {animeData &&
               animeData.map((_, index) => (
-                <span
+                <button
+                  type="button"
                   key={index}
                   className={index === currentIndex ? 'dot active' : 'dot'}
+                  aria-label={t('Slide {n}', { n: index + 1 })}
+                  aria-current={index === currentIndex}
                   onClick={() => goToIndex(index)}
-                ></span>
+                />
               ))}
           </div>
         </div>

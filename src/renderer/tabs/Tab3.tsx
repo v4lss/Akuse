@@ -1,14 +1,11 @@
 import 'react-activity/dist/Dots.css';
 
-import {
-  faDisplay,
-  faFilter,
-  faHeading,
-  faLeaf,
-  faMasksTheater,
-} from '@fortawesome/free-solid-svg-icons';
+import './styles/Tab3.css';
+
+import { faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import React, { useContext, useEffect, useRef, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import Dots from 'react-activity/dist/Dots';
 
 import { FORMATS, GENRES, SEASONS, SORTS } from '../../constants/anilist';
@@ -18,7 +15,6 @@ import { ListAnimeData } from '../../types/anilistAPITypes';
 import { ViewerIdContext } from '../App';
 import AnimeEntry from '../components/AnimeEntry';
 import Heading from '../components/Heading';
-import { faTrashCan } from '@fortawesome/free-regular-svg-icons';
 import { PageInfo } from '../../types/anilistGraphQLTypes';
 import Store from 'electron-store';
 import { t } from '../../modules/i18n';
@@ -39,13 +35,16 @@ const Tab3: React.FC = () => {
   const [page, setPage] = useState(1);
 
   const [searching, setSearching] = useState(false);
+  const [searchFailed, setSearchFailed] = useState(false);
   const [searchedAnime, setSearchedAnime] = useState<
     ListAnimeData[] | undefined
   >([]);
 
-  const handleTitleChange = (event: any) => {
-    setSelectedTitle(event.target.value);
-  };
+  // the title comes from the search field in the top bar
+  const { state } = useLocation();
+  useEffect(() => {
+    if (typeof state?.q === 'string') setSelectedTitle(state.q);
+  }, [state]);
 
   const handleGenreChange = (event: any) => {
     setSelectedGenre(event.target.value);
@@ -68,7 +67,6 @@ const Tab3: React.FC = () => {
   };
 
   const handleClearClick = () => {
-    setSelectedTitle('');
     setSelectedGenre('');
     setSelectedSeason('');
     setSelectedYear('');
@@ -137,9 +135,13 @@ const Tab3: React.FC = () => {
 
     try {
       const results = await getSearchAnime(true);
-      if (searchId === searchIdRef.current) setSearchedAnime(results);
+      if (searchId === searchIdRef.current) {
+        setSearchedAnime(results);
+        setSearchFailed(false);
+      }
     } catch (error) {
       console.log(error);
+      if (searchId === searchIdRef.current) setSearchFailed(true);
     } finally {
       if (searchId === searchIdRef.current) setSearching(false);
     }
@@ -150,6 +152,13 @@ const Tab3: React.FC = () => {
     selectedGenre !== '' ||
     selectedSeason !== '' ||
     /^\d{4}$/.test(selectedYear) ||
+    selectedFormat !== '' ||
+    selectedSort !== '';
+
+  const hasOnlyFilters =
+    selectedGenre !== '' ||
+    selectedSeason !== '' ||
+    selectedYear !== '' ||
     selectedFormat !== '' ||
     selectedSort !== '';
 
@@ -198,26 +207,12 @@ const Tab3: React.FC = () => {
 
   return (
     <div className="body-container  show-tab" onScroll={handleScroll}>
-      <div className="main-container">
+      <div className="main-container search-page">
         <Heading text={t("Search")} />
         <main className="search">
-          <div className="filters-container" onKeyDown={handleInputKeydown}>
-            <div className="filter">
-              <h2>
-                <FontAwesomeIcon className="i" icon={faHeading} /> {t('Title')}
-              </h2>
-              <input
-                type="text"
-                id="search-page-filter-title"
-                placeholder={t("Search...")}
-                value={selectedTitle}
-                onChange={handleTitleChange}
-              />
-            </div>
-            <div className={`filter ${selectedGenre === '' ? '' : 'active'}`}>
-              <h2>
-                <FontAwesomeIcon className="i" icon={faMasksTheater} /> {t('Genre')}
-              </h2>
+          <div className="filters-bar" onKeyDown={handleInputKeydown}>
+            <label className="filter-field">
+              <span>{t('Genre')}</span>
               <select
                 id="search-page-filter-genre"
                 value={selectedGenre}
@@ -230,37 +225,36 @@ const Tab3: React.FC = () => {
                   </option>
                 ))}
               </select>
-            </div>
-            <div className={`filter ${selectedSeason === '' ? '' : 'active'}`}>
-              <h2>
-                <FontAwesomeIcon className="i" icon={faLeaf} /> {t('Season')}
-              </h2>
-              <div className="filter-divisor">
-                <select
-                  id="search-page-filter-season"
-                  value={selectedSeason}
-                  onChange={handleSeasonChange}
-                  className={selectedSeason === '' ? '' : 'active'}
-                >
-                  {SEASONS.map((season) => (
-                    <option key={season.value} value={season.value ?? ''}>
-                      {season.label}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="number"
-                  id="search-page-filter-year"
-                  placeholder={t("Year")}
-                  value={selectedYear}
-                  onChange={handleYearChange}
-                />
-              </div>
-            </div>
-            <div className={`filter ${selectedFormat === '' ? '' : 'active'}`}>
-              <h2>
-                <FontAwesomeIcon className="i" icon={faDisplay} /> {t('Format')}
-              </h2>
+            </label>
+            <label className="filter-field">
+              <span>{t('Season')}</span>
+              <select
+                id="search-page-filter-season"
+                value={selectedSeason}
+                onChange={handleSeasonChange}
+                className={selectedSeason === '' ? '' : 'active'}
+              >
+                {SEASONS.map((season) => (
+                  <option key={season.value} value={season.value ?? ''}>
+                    {season.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="filter-field year">
+              <span>{t('Year')}</span>
+              <input
+                type="number"
+                id="search-page-filter-year"
+                placeholder={t('Any')}
+                min={1940}
+                max={2100}
+                value={selectedYear}
+                onChange={handleYearChange}
+              />
+            </label>
+            <label className="filter-field">
+              <span>{t('Format')}</span>
               <select
                 id="search-page-filter-format"
                 value={selectedFormat}
@@ -273,11 +267,9 @@ const Tab3: React.FC = () => {
                   </option>
                 ))}
               </select>
-            </div>
-            <div className={`filter ${selectedSort === '' ? '' : 'active'}`}>
-              <h2>
-                <FontAwesomeIcon className="i" icon={faFilter} /> {t('Sort')}
-              </h2>
+            </label>
+            <label className="filter-field">
+              <span>{t('Sort')}</span>
               <select
                 id="search-page-filter-sort"
                 value={selectedSort}
@@ -290,26 +282,34 @@ const Tab3: React.FC = () => {
                   </option>
                 ))}
               </select>
-            </div>
-            <div className="buttons">
-              {/* <div className="filter">
-                <button id="search-clear" onClick={handleClearClick}>
-                  {t("Clear")}
-                </button>
-              </div> */}
-              <button id="search-clear" onClick={handleClearClick}>
-                <FontAwesomeIcon className="i" icon={faTrashCan} />
+            </label>
+            {hasOnlyFilters && (
+              <button
+                type="button"
+                className="clear-filters"
+                onClick={handleClearClick}
+              >
+                <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+                {t('Clear filters')}
               </button>
-              <button id="search-submit" onClick={handleSearchClick}>
-                {t("Search")}
-              </button>
-            </div>
+            )}
           </div>
           <div className="search-results">
-          {!hasFilters && (
-            <h2 className="search-section-title">{t('Most popular')}</h2>
-          )}
-          {searching && (!searchedAnime || searchedAnime.length === 0) ? (
+          <h2 className="search-section-title">
+            {selectedTitle.trim()
+              ? t('Results for "{q}"', { q: selectedTitle.trim() })
+              : hasFilters
+                ? t('Results')
+                : t('Most popular')}
+          </h2>
+          {searchFailed && !searching ? (
+            <div className="search-status failed">
+              <p>{t('The search could not be completed.')}</p>
+              <button type="button" onClick={handleSearchClick}>
+                {t('Try again')}
+              </button>
+            </div>
+          ) : searching && (!searchedAnime || searchedAnime.length === 0) ? (
             <div className="search-status">
               <Dots />
             </div>

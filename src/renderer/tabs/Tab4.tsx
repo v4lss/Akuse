@@ -31,6 +31,8 @@ interface Option {
   label: string;
 }
 
+const SECTIONS = ['General', 'Player', 'Appearance', 'Sync & Storage'] as const;
+
 export const LANGUAGE_OPTIONS: Option[] = [
   { value: 'LATINO', label: '🇲🇽 Español Latino' },
   { value: 'ANIMEAV1_SUB', label: '🇪🇸 Sub Español' },
@@ -64,7 +66,12 @@ const CheckboxElement: React.FC<{
   return (
     <Element label={label} newItem={newItem}>
       <label className="switch">
-        <input type="checkbox" checked={checked} onChange={onChange} />
+        <input
+          type="checkbox"
+          aria-label={label}
+          checked={checked}
+          onChange={onChange}
+        />
         <span className="slider round"></span>
       </label>
     </Element>
@@ -384,34 +391,19 @@ const Tab4: React.FC<{ viewerId: number | null }> = ({ viewerId }) => {
 
         <div className="settings-page">
           <div className="left">
-            <Element
-              label={t("General")}
-              disabled={activeSection !== 'General'}
-              onClick={() => {
-                setActiveSection('General');
-              }}
-            />
-            <Element
-              label={t("Player")}
-              disabled={activeSection !== 'Player'}
-              onClick={() => {
-                setActiveSection('Player');
-              }}
-            />
-            <Element
-              label={t("Appearance")}
-              disabled={activeSection !== 'Appearance'}
-              onClick={() => {
-                setActiveSection('Appearance');
-              }}
-            />
-            <Element
-              label={t("Sync & Storage")}
-              disabled={activeSection !== 'Sync & Storage'}
-              onClick={() => {
-                setActiveSection('Sync & Storage');
-              }}
-            />
+            <nav className="settings-sections" aria-label={t('Settings')}>
+              {SECTIONS.map((section) => (
+                <button
+                  key={section}
+                  type="button"
+                  className={activeSection === section ? 'active' : ''}
+                  aria-current={activeSection === section ? 'page' : undefined}
+                  onClick={() => setActiveSection(section)}
+                >
+                  {t(section)}
+                </button>
+              ))}
+            </nav>
 
             <div className="version">
               <p>{`akuse v${require('../../../package.json').version}`}</p>
@@ -419,7 +411,10 @@ const Tab4: React.FC<{ viewerId: number | null }> = ({ viewerId }) => {
             </div>
           </div>
 
-          <div className="right">{renderSectionsSwitch()}</div>
+          <section className="right" aria-labelledby="settings-section-title">
+            <h2 id="settings-section-title">{t(activeSection)}</h2>
+            {renderSectionsSwitch()}
+          </section>
         </div>
       </div>
       <Toaster />

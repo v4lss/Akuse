@@ -15,122 +15,144 @@ import {
   faFolderOpen as faFolderOpenFull,
   faGear,
   faMagnifyingGlass,
-  faMagnifyingGlassPlus,
+  faXmark,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { ipcRenderer } from 'electron';
 import Store from 'electron-store';
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
-import isAppImage from '../modules/packaging/isAppImage';
 import AuthCodeModal from './components/modals/AuthCodeModal';
 import UserModal from './components/modals/UserModal';
 import { t } from '../modules/i18n';
 
-const Li: React.FC<{
+const SEARCH_PATH = '/tab3';
+
+const NavLink: React.FC<{
   text: string;
   icon: IconDefinition;
+  iconActive: IconDefinition;
   to: string;
   active: boolean;
-  onClick: () => void;
-}> = ({ text, icon, to, active, onClick }) => {
-  return (
+}> = ({ text, icon, iconActive, to, active }) => (
+  <li>
     <Link
       to={to}
-      className={active ? 'active' : ''}
-      onClick={onClick}
-      aria-label={text}
+      className={active ? 'nav-link active' : 'nav-link'}
       aria-current={active ? 'page' : undefined}
     >
-      <li className={active ? 'active' : ''} data-title={text}>
-        <div className="i-wrapper">
-          <FontAwesomeIcon className="i" icon={icon} />
-        </div>
-        <span>{text}</span>
-      </li>
-    </Link>
-  );
-};
-
-const LiLink: React.FC<{
-  text: string;
-  icon: IconDefinition;
-  onClick: () => void;
-}> = ({ text, icon, onClick }) => {
-  return (
-    <li data-title={text} onClick={onClick}>
-      <div className="i-wrapper">
-        <FontAwesomeIcon className="i" icon={icon} />
-      </div>
+      <FontAwesomeIcon icon={active ? iconActive : icon} aria-hidden="true" />
       <span>{text}</span>
-    </li>
-  );
-};
+    </Link>
+  </li>
+);
 
 const store = new Store();
 
 const MainNavbar: React.FC<{ avatar?: string }> = ({ avatar }) => {
   const logged = store.get('logged') as boolean;
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
 
-  const [activeTab, setActiveTab] = useState(1);
+  const [query, setQuery] = useState('');
   const [showUserModal, setShowUserModal] = useState<boolean>(false);
   const [showAuthCodeModal, setShowAuthCodeModal] = useState<boolean>(false);
-  const [isPackaged, setIsPackaged] = useState<boolean>(false);
 
+  // leaving the search page empties the search field
   useEffect(() => {
-    ipcRenderer.invoke('get-is-packaged').then((packaged) => {
-      setIsPackaged(packaged);
+    if (pathname !== SEARCH_PATH) setQuery('');
+  }, [pathname]);
+
+  const search = (value: string) => {
+    setQuery(value);
+    navigate(SEARCH_PATH, {
+      state: { q: value },
+      replace: pathname === SEARCH_PATH,
     });
-  }, []);
+  };
 
   return (
-    <nav className="main">
-      <ul>
-        <Li
-          text={t("Discover")}
-          icon={activeTab === 1 ? faCompassFull : faCompass}
+    <nav className="main" aria-label={t('Main menu')}>
+      <ul className="nav-links">
+        <NavLink
+          text={t('Discover')}
+          icon={faCompass}
+          iconActive={faCompassFull}
           to="/"
-          active={activeTab === 1}
-          onClick={() => setActiveTab(1)}
+          active={pathname === '/'}
         />
-        <Li
+        <NavLink
           text={t('Categories')}
-          icon={activeTab === 6 ? faFolderOpenFull : faFolder}
+          icon={faFolder}
+          iconActive={faFolderOpenFull}
           to="/tab6"
-          active={activeTab === 6}
-          onClick={() => setActiveTab(6)}
+          active={pathname === '/tab6'}
         />
         {logged && (
-          <Li
-            text={t("Library")}
-            icon={activeTab === 2 ? faBookmarkFull : faBookmark}
+          <NavLink
+            text={t('Library')}
+            icon={faBookmark}
+            iconActive={faBookmarkFull}
             to="/tab2"
-            active={activeTab === 2}
-            onClick={() => setActiveTab(2)}
+            active={pathname === '/tab2'}
           />
         )}
-        <Li
-          text={t("Schedule")}
-          icon={activeTab === 5 ? faCalendarFull : faCalendar}
+        <NavLink
+          text={t('Schedule')}
+          icon={faCalendar}
+          iconActive={faCalendarFull}
           to="/tab5"
-          active={activeTab === 5}
-          onClick={() => setActiveTab(5)}
+          active={pathname === '/tab5'}
         />
-        <Li
-          text={t("Search")}
-          icon={activeTab === 3 ? faMagnifyingGlassPlus : faMagnifyingGlass}
-          to="/tab3"
-          active={activeTab === 3}
-          onClick={() => setActiveTab(3)}
-        />
-        <Li
-          text={t("Settings")}
-          icon={faGear}
+      </ul>
+
+      <div className="nav-actions">
+        <form
+          className="nav-search"
+          role="search"
+          onSubmit={(event) => {
+            event.preventDefault();
+            search(query);
+          }}
+        >
+          <FontAwesomeIcon
+            className="search-icon"
+            icon={faMagnifyingGlass}
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            aria-label={t('Search anime')}
+            placeholder={t('Search anime')}
+            value={query}
+            onClick={() => pathname !== SEARCH_PATH && search(query)}
+            onChange={(event) => search(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && query) search('');
+            }}
+          />
+          {query && (
+            <button
+              type="button"
+              className="clear"
+              aria-label={t('Clear search')}
+              onClick={() => search('')}
+            >
+              <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+            </button>
+          )}
+        </form>
+
+        <Link
           to="/tab4"
-          active={activeTab === 4}
-          onClick={() => setActiveTab(4)}
-        />
+          className={pathname === '/tab4' ? 'icon-button active' : 'icon-button'}
+          aria-label={t('Settings')}
+          aria-current={pathname === '/tab4' ? 'page' : undefined}
+        >
+          <FontAwesomeIcon icon={faGear} aria-hidden="true" />
+        </Link>
+
         {logged ? (
           <>
             <UserModal
@@ -139,39 +161,33 @@ const MainNavbar: React.FC<{ avatar?: string }> = ({ avatar }) => {
             />
             <button
               type="button"
-              className="img-wrapper"
+              className="avatar-button"
               aria-label={t('Profile')}
-              onClick={() => {
-                setShowUserModal(true);
-              }}
+              onClick={() => setShowUserModal(true)}
             >
-              <img src={avatar} alt="" />
+              <img src={avatar} alt="" width={34} height={34} />
             </button>
           </>
         ) : (
-          <LiLink
-            text={t("Log-In")}
-            icon={faCircleUser}
-            onClick={() => {
-              setShowAuthCodeModal(true);
-              ipcRenderer.send('open-login-url');
-            }}
-          />
-        )}
-        {!logged && (
           <>
+            <button
+              type="button"
+              className="login-button"
+              onClick={() => {
+                setShowAuthCodeModal(true);
+                ipcRenderer.send('open-login-url');
+              }}
+            >
+              <FontAwesomeIcon icon={faCircleUser} aria-hidden="true" />
+              <span>{t('Log-In')}</span>
+            </button>
             <AuthCodeModal
               show={showAuthCodeModal}
               onClose={() => setShowAuthCodeModal(false)}
             />
-            {/* <LiLink
-              text={t("Insert auth code")}
-              icon={faLaptopCode}
-              onClick={() => setShowAuthCodeModal(true)}
-            /> */}
           </>
         )}
-      </ul>
+      </div>
     </nav>
   );
 };
