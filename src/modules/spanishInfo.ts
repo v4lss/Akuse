@@ -2,6 +2,7 @@ import axios from 'axios';
 import Store from 'electron-store';
 
 import type { Media } from '../types/anilistGraphQLTypes';
+import { browserFetch } from '../tauri/http';
 import AnimeAV1API from './providers/animeav1';
 import { getParsedAnimeTitles } from './utils';
 
@@ -209,4 +210,104 @@ export const getSpanishSynopsis = (
   const key = `${media.id}-${translate}`;
   if (!cache.has(key)) cache.set(key, fetchSynopsis(media, translate));
   return cache.get(key)!;
+};
+
+/* Episode summaries (ani.zip only has English) */
+
+const EPISODES_KEY = 'episode_summaries_es';
+const GOOGLE_TRANSLATE_URL = 'https://translate.googleapis.com/translate_a/single';
+const SEPARATOR = '\n\n@@@\n\n';
+// a GET url stays well under its length limit with this much raw text
+const BATCH_CHARS = 1800;
+
+const episodeCache = new Map<number, Promise<Record<string, string>>>();
+
+/** translates several texts in one request, kept apart by SEPARATOR */
+const translateBatch = async (texts: string[]): Promise<string[] | null> => {
+  // from the webview: Google answers the Rust client with 429 (bot check)
+  const params = new URLSearchParams({
+    client: 'gtx',
+    sl: 'en',
+    tl: 'es',
+    dt: 't',
+    q: texts.join(SEPARATOR),
+  });
+  const response = await browserFetch(`${GOOGLE_TRANSLATE_URL}?${params}`, {
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!response.ok) return null;
+  const data = await response.json();
+  const joined = (data?.[0] ?? [])
+    .map((part: unknown[]) => String(part?.[0] ?? ''))
+    .join('');
+  const parts = joined.split(/\s*@@@\s*/).map((part: string) => part.trim());
+  // separator lost or merged: drop the batch rather than misplace summaries
+  return parts.length === texts.length ? parts : null;
+};
+
+const translateSummaries = async (
+  summaries: [string, string][],
+): Promise<Record<string, string>> => {
+  const result: Record<string, string> = {};
+  let batch: [string, string][] = [];
+  let size = 0;
+
+  const flush = async () => {
+    if (!batch.length) return;
+    const translated = await translateBatch(batch.map(([, text]) => text)).catch(
+      () => null,
+    );
+    translated?.forEach((text, index) => {
+      if (text) result[batch[index][0]] = text;
+    });
+    batch = [];
+    size = 0;
+  };
+
+  for (const [episode, summary] of summaries) {
+    const text = summary.slice(0, BATCH_CHARS);
+    if (size + text.length > BATCH_CHARS) await flush();
+    batch.push([episode, text]);
+    size += text.length + SEPARATOR.length;
+  }
+  await flush();
+  return result;
+};
+
+/**
+ * The same episode list with its summaries in Spanish (machine translated,
+ * saved per anime). Episodes that could not be translated keep English.
+ */
+export const translateEpisodeSummaries = async <
+  T extends { summary?: string | null },
+>(
+  anilistId: number,
+  episodes: Record<string, T>,
+): Promise<Record<string, T>> => {
+  const saved = (STORE.get(EPISODES_KEY) ?? {}) as Record<
+    string,
+    Record<string, string>
+  >;
+  const done = saved[anilistId] ?? {};
+  const missing = Object.entries(episodes)
+    .filter(([episode, info]) => info?.summary?.trim() && !done[episode])
+    .map(([episode, info]) => [episode, info.summary!.trim()] as [string, string]);
+
+  if (missing.length) {
+    if (!episodeCache.has(anilistId))
+      episodeCache.set(anilistId, translateSummaries(missing));
+    const translated = await episodeCache.get(anilistId)!;
+    episodeCache.delete(anilistId);
+    Object.assign(done, translated);
+    const latest = (STORE.get(EPISODES_KEY) ?? {}) as typeof saved;
+    latest[anilistId] = done;
+    STORE.set(EPISODES_KEY, latest);
+  }
+
+  return Object.fromEntries(
+    Object.entries(episodes).map(([episode, info]) => [
+      episode,
+      done[episode] ? { ...info, summary: done[episode] } : info,
+    ]),
+  );
 };

@@ -28,7 +28,10 @@ import AnimeModal from './modals/AnimeModal';
 import AutomaticProviderSearchModal from './modals/AutomaticProviderSearchModal';
 import VideoPlayer from './player/VideoPlayer';
 import { getLanguage, t } from '../../modules/i18n';
-import { getSpanishSynopsis } from '../../modules/spanishInfo';
+import {
+  getSpanishSynopsis,
+  translateEpisodeSummaries,
+} from '../../modules/spanishInfo';
 
 interface SlideProps {
   listAnimeData: ListAnimeData;
@@ -104,8 +107,12 @@ const Slide: React.FC<SlideProps> = ({ listAnimeData, index, isVisible }) => {
     axios
       .get(`${EPISODES_INFO_URL}${listAnimeData.media.id}`)
       .then((data) => {
-        if (data.data && data.data.episodes)
+        if (data.data && data.data.episodes) {
           setEpisodesInfo(data.data.episodes);
+          translateEpisodeSummaries(listAnimeData.media.id!, data.data.episodes)
+            .then((spanish) => setEpisodesInfo(spanish as unknown as EpisodeInfo[]))
+            .catch(() => {});
+        }
       })
       .catch(() => {});
   };

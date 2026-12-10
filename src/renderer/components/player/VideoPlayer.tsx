@@ -1,3 +1,4 @@
+import { translateEpisodeSummaries } from '../../../modules/spanishInfo';
 import './styles/VideoPlayer.css';
 import 'react-activity/dist/Dots.css';
 
@@ -92,6 +93,11 @@ const VideoPlayer: React.FC<{
   const [episodeList, setEpisodeList] = useState<EpisodeInfo[] | undefined>(
     episodesInfo,
   );
+
+  // the page's list can turn Spanish after the player opened
+  useEffect(() => {
+    if (episodesInfo) setEpisodeList(episodesInfo);
+  }, [episodesInfo]);
 
   const isPlaying = () =>
     videoRef.current &&
@@ -898,6 +904,9 @@ const VideoPlayer: React.FC<{
       if (data.data && data.data.episodes) {
         episodes = data.data.episodes;
         setEpisodeList(episodes);
+        translateEpisodeSummaries(animeId!, data.data.episodes)
+            .then((spanish) => setEpisodeList(spanish as unknown as EpisodeInfo[]))
+            .catch(() => {});
       }
     }
 

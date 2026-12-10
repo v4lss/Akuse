@@ -94,7 +94,8 @@ axios.defaults.adapter = rustAdapter;
 
 // fetch() to other sites (a few provider libraries use it); the app's own
 // requests (Tauri IPC, dev server) keep the browser fetch
-const browserFetch = window.fetch.bind(window);
+/** the webview's own fetch: for public CORS APIs that refuse the Rust client */
+export const browserFetch = window.fetch.bind(window);
 window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
   if (!/^https?:$/.test(url.protocol) || url.hostname.endsWith('localhost') || url.origin === window.location.origin)

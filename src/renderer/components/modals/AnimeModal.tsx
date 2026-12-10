@@ -10,6 +10,7 @@ import ReactDOM from 'react-dom';
 import toast, { Toaster } from 'react-hot-toast';
 
 import { EPISODES_INFO_URL } from '../../../constants/utils';
+import { translateEpisodeSummaries } from '../../../modules/spanishInfo';
 import { getAnimeInfo } from '../../../modules/anilist/anilistApi';
 import { getAnimeHistory, setAnimeHistory } from '../../../modules/history';
 import { getSourceFromProvider } from '../../../modules/providers/api';
@@ -256,8 +257,13 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
     axios
       .get(`${EPISODES_INFO_URL}${listAnimeData.media.id}`)
       .then((data) => {
-        if (data.data && data.data.episodes)
+        if (data.data && data.data.episodes) {
           setEpisodesInfo(data.data.episodes);
+          // English first, Spanish summaries replace them when ready
+          translateEpisodeSummaries(listAnimeData.media.id!, data.data.episodes)
+            .then((spanish) => setEpisodesInfo(spanish as unknown as EpisodeInfo[]))
+            .catch(() => {});
+        }
         data.data.images &&
           setAlternativeBanner(
             getUrlByCoverType(data.data.images, 'fanart') ?? undefined,
