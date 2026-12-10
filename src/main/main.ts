@@ -3,7 +3,7 @@ import Store from 'electron-store';
 import { autoUpdater } from 'electron-updater';
 import path from 'path';
 const DiscordRPC = require('discord-rpc');
-import { OPEN_NEW_ISSUE_URL, SPONSOR_URL } from '../constants/utils';
+import { OPEN_NEW_ISSUE_URL, RELEASES_URL, SPONSOR_URL } from '../constants/utils';
 import axios from 'axios';
 import { clientData } from '../modules/clientData';
 import MenuBuilder from './menu';
@@ -372,7 +372,7 @@ async function setActivity(details?: string, state?: string, startTimestamp?: nu
     buttons: buttons || [
       {
         label: t('Download akuse'),
-        url: 'https://github.com/akuse-app/akuse/releases/latest',
+        url: RELEASES_URL,
       },
     ],
   });

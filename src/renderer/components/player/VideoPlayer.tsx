@@ -34,6 +34,7 @@ import MidControls from './MidControls';
 import TopControls from './TopControls';
 import { t } from '../../../modules/i18n';
 import { getSeasonFromTitles } from '../../../modules/utils';
+import { RELEASES_URL } from '../../../constants/utils';
 
 const STORE = new Store();
 const style = getComputedStyle(document.body);
@@ -129,7 +130,7 @@ const VideoPlayer: React.FC<{
       buttons: [
         {
           label: t('Download app'),
-          url: 'https://github.com/akuse-app/akuse/releases/latest',
+          url: RELEASES_URL,
         },
       ],
     });
@@ -771,7 +772,7 @@ const VideoPlayer: React.FC<{
       buttons: [
         {
           label: t('Download app'),
-          url: 'https://github.com/akuse-app/akuse/releases/latest',
+          url: RELEASES_URL,
         },
       ],
     });
