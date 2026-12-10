@@ -31,3 +31,16 @@ npm-debug.log.*
 *.css.d.ts
 *.sass.d.ts
 *.scss.d.ts
+
+# Private data: never commit API keys, tokens or local settings
+.env.*
+src/modules/clientData*.ts
+*.pem
+*.key
+.claude/
+
+# Installers go in GitHub Releases, not in the code
+*.exe
+*.blockmap
+*.AppImage
+*.dmg
