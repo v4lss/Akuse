@@ -40,6 +40,7 @@ import {
 import AutomaticProviderSearchModal from './AutomaticProviderSearchModal';
 import EpisodesSection from './EpisodesSection';
 import {
+  checkAvailability,
   checkLatinoAvailability,
   findAvailableSource,
   isLatinoSelected,
@@ -53,6 +54,9 @@ import {
   setSourceOverride,
 } from '../../../modules/sourceOverride';
 import { LANGUAGE_OPTIONS } from '../../tabs/Tab4';
+
+const ADULT_SOURCE = 'HENTAILA';
+const ADULT_LATINO_SOURCE = 'LATINOHENTAI';
 
 const getSourceLabel = (source: string) =>
   LANGUAGE_OPTIONS.find((option) => option.value === source)?.label ?? source;
@@ -328,6 +332,23 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
     if (!show) return;
 
     setSourceOverride(null);
+    // adult (+18) anime are only on the adult sources: use them for this
+    // anime (Latin Spanish dub first when Latino is the chosen source)
+    if (listAnimeData.media.isAdult) {
+      setSourceOverride(ADULT_SOURCE);
+      setLatinoStatus(null);
+      let cancelled = false;
+      if (isLatinoSelected())
+        checkAvailability(listAnimeData, ADULT_LATINO_SOURCE).then(
+          (available) => {
+            if (available && !cancelled) setSourceOverride(ADULT_LATINO_SOURCE);
+          },
+        );
+      return () => {
+        cancelled = true;
+        setSourceOverride(null);
+      };
+    }
     if (
       !isLatinoSelected() ||
       listAnimeData.media.status === 'NOT_YET_RELEASED'
@@ -356,7 +377,10 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
         ...LANGUAGE_OPTIONS.map((option) => option.value),
       ].filter(
         (source, index, all) =>
-          source !== 'LATINO' && all.indexOf(source) === index,
+          source !== 'LATINO' &&
+          source !== ADULT_SOURCE &&
+          source !== ADULT_LATINO_SOURCE &&
+          all.indexOf(source) === index,
       );
       const source = await findAvailableSource(listAnimeData, candidates);
       if (cancelled) return;
@@ -391,6 +415,19 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
             t('Episode {n} is not in Latin Spanish: playing it in {source}.', {
               n: animeEpisodeNumber,
               source: getSourceLabel(getFallbackSource()),
+            }),
+            { duration: 5000 },
+          );
+          setShowAutomaticProviderSerchModal(true);
+          return;
+        }
+        if (getActiveSource() === ADULT_LATINO_SOURCE) {
+          // not playable in Latin Spanish: the Spanish subtitles source
+          setSourceOverride(ADULT_SOURCE);
+          toast(
+            t('Episode {n} is not in Latin Spanish: playing it in {source}.', {
+              n: animeEpisodeNumber,
+              source: getSourceLabel(ADULT_SOURCE),
             }),
             { duration: 5000 },
           );

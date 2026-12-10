@@ -75,6 +75,12 @@ export const getSourceFlag = async (): Promise<Provider | null> => {
     case 'ANIMEAV1_SUB': {
       return 'ANIMEAV1_SUB';
     }
+    case 'HENTAILA': {
+      return 'HENTAILA';
+    }
+    case 'LATINOHENTAI': {
+      return 'LATINOHENTAI';
+    }
     default: {
       return null;
     }

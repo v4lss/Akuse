@@ -1,6 +1,7 @@
 import axios from 'axios';
 
 import { normalizeTitle } from '../latinoCatalog';
+import { searchAllTitles } from './parallelSearch';
 import { extractMp4Upload, extractUqload } from './extractors';
 
 /**
@@ -104,12 +105,13 @@ class HenaoJaraAPI {
     animeTitles: string[],
   ): Promise<HenaoJaraResult | null> => {
     try {
+      const searchFor = searchAllTitles(animeTitles, this.search);
       for (const animeTitle of animeTitles) {
         if (!animeTitle) continue;
         const target = comparable(animeTitle);
         if (!target) continue;
 
-        const results = (await this.search(animeTitle)).filter(isLatino);
+        const results = (await searchFor(animeTitle)).filter(isLatino);
         const match = results.find(
           (result) => comparable(result.title) === target,
         );

@@ -355,7 +355,8 @@ const clientId = '1256111110151475241';
 const RPC = new DiscordRPC.Client({ transport: 'ipc' });
 DiscordRPC.register(clientId);
 
-async function setActivity(details?: string, state?: string, startTimestamp?: number, largeImageKey?: string, largeImageText?: string, smallImageKey?: string, instance?: boolean, buttons?: any[]) {
+// startTimestamp null: no time shown (paused); endTimestamp: episode end
+async function setActivity(details?: string, state?: string, startTimestamp?: number | null, largeImageKey?: string, largeImageText?: string, smallImageKey?: string, instance?: boolean, buttons?: any[], endTimestamp?: number) {
   if (!RPC || !mainWindow) {
     return;
   }
@@ -364,7 +365,8 @@ async function setActivity(details?: string, state?: string, startTimestamp?: nu
   RPC.setActivity({
     details: details || t('🌸 Watch anime without ads.'),
     state: state || getRandomDiscordPhrase(),
-    startTimestamp: startTimestamp || Date.now(),
+    startTimestamp: startTimestamp === null ? undefined : startTimestamp || Date.now(),
+    endTimestamp,
     largeImageKey: largeImageKey || 'icon',
     largeImageText: largeImageText || 'akuse',
     smallImageKey: smallImageKey,
@@ -389,5 +391,5 @@ ipcMain.on('language-changed', () => {
 });
 
 ipcMain.on('update-presence', (event, data) => {
-  setActivity(data.details, data.state, data.startTimestamp, data.largeImageKey, data.largeImageText, data.smallImageKey, data.instance, data.buttons);
+  setActivity(data.details, data.state, data.startTimestamp, data.largeImageKey, data.largeImageText, data.smallImageKey, data.instance, data.buttons, data.endTimestamp);
 })

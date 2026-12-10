@@ -99,7 +99,33 @@ const VideoPlayer: React.FC<{
     !videoRef.current.ended &&
     videoRef.current.readyState > videoRef.current.HAVE_CURRENT_DATA;
 
-  // Discord status: anime, season and episode (updated on every episode)
+  // Discord status: anime, season, episode and the episode's time
+  // (start + end, so Discord shows the length and where you are)
+  const presenceRef = useRef<any>(null);
+
+  const sendPresence = () => {
+    const base = presenceRef.current;
+    if (!base) return;
+
+    const video = videoRef.current;
+    const duration = video?.duration ?? 0;
+    if (video && !video.paused && Number.isFinite(duration) && duration > 0) {
+      const startTimestamp = Date.now() - video.currentTime * 1000;
+      ipcRenderer.send('update-presence', {
+        ...base,
+        startTimestamp,
+        endTimestamp: startTimestamp + duration * 1000,
+      });
+    } else {
+      // paused or still loading: no running clock
+      ipcRenderer.send('update-presence', {
+        ...base,
+        state: `⏸ ${base.state}`.slice(0, 128),
+        startTimestamp: null,
+      });
+    }
+  };
+
   useEffect(() => {
     if (!episodeTitle || episodeNumber < 1) return;
 
@@ -117,13 +143,12 @@ const VideoPlayer: React.FC<{
     const title = info?.title?.en;
     const state = title ? `${label} · ${title}` : label;
 
-    ipcRenderer.send('update-presence', {
+    presenceRef.current = {
       details: t('Watching {title}', {
         title:
           listAnime.media.title?.english ?? listAnime.media.title?.romaji ?? '',
       }).slice(0, 128),
       state: state.slice(0, 128),
-      startTimestamp: Date.now(),
       largeImageKey: listAnime.media.coverImage?.large || 'akuse',
       largeImageText: listAnime.media.title?.english || 'akuse',
       smallImageKey: 'icon',
@@ -133,7 +158,8 @@ const VideoPlayer: React.FC<{
           url: RELEASES_URL,
         },
       ],
-    });
+    };
+    sendPresence();
   }, [episodeNumber, episodeTitle]);
 
   // controls
@@ -757,6 +783,7 @@ const VideoPlayer: React.FC<{
       await document.exitPictureInPicture();
     }
 
+    presenceRef.current = null;
     onClose();
     if (STORE.get('update_progress'))
       updateCurrentProgress((currentTime ?? 0) > (duration ?? 0) * 0.85);
@@ -1040,7 +1067,13 @@ const VideoPlayer: React.FC<{
             ref={videoRef}
             onKeyDown={handleKeydown}
             onTimeUpdate={handleTimeUpdate}
-            onPause={handleVideoPause}
+            onPause={() => {
+              handleVideoPause();
+              sendPresence();
+            }}
+            onPlaying={sendPresence}
+            onSeeked={sendPresence}
+            onLoadedMetadata={sendPresence}
             onEnded={handleVideoEnd}
             crossOrigin="anonymous"
           ></video>

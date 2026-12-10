@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { searchAllTitles } from './parallelSearch';
 import { load } from 'cheerio';
 
 import { extractMp4Upload, extractPixeldrain } from './extractors';
@@ -109,10 +110,11 @@ class LatAnimeAPI {
     isMovie: boolean,
   ): Promise<LatAnimeResult | null> => {
     try {
+      const searchFor = searchAllTitles(animeTitles, this.search);
       for (const animeTitle of animeTitles) {
         if (!animeTitle) continue;
 
-        const results = await this.search(animeTitle);
+        const results = await searchFor(animeTitle);
         if (results.length === 0) continue;
 
         const target = normalize(animeTitle);

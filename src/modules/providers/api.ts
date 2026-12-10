@@ -14,6 +14,8 @@ import axios from 'axios';
 import AnimeParadiseAPI from './animeparadise';
 import AnimeAV1API from './animeav1';
 import LatinoAPI from './latino';
+import HentaiLAAPI from './hentaila';
+import LatinoHentaiAPI from './latinohentai';
 import { getActiveSource } from '../sourceOverride';
 
 const STORE = new Store();
@@ -61,6 +63,14 @@ export const searchInProvider = async (query: string) => {
     }
     case 'ANIMEAV1_SUB': {
       const api = new AnimeAV1API();
+      return await api.searchInProvider(query);
+    }
+    case 'HENTAILA': {
+      const api = new HentaiLAAPI();
+      return await api.searchInProvider(query);
+    }
+    case 'LATINOHENTAI': {
+      const api = new LatinoHentaiAPI();
       return await api.searchInProvider(query);
     }
   }
@@ -177,6 +187,14 @@ export const searchAutomaticMatchInProvider = async (
         listAnimeData.media.idMal,
       );
     }
+    case 'HENTAILA': {
+      const api = new HentaiLAAPI();
+      return await api.searchMatchInProvider(animeTitles);
+    }
+    case 'LATINOHENTAI': {
+      const api = new LatinoHentaiAPI();
+      return await api.searchMatchInProvider(animeTitles);
+    }
   }
 
   return null;
@@ -265,6 +283,14 @@ export const getSourceFromProvider = async (
     case 'ANIMEAV1_SUB': {
       const api = new AnimeAV1API();
       return await api.getEpisodeSource(providerAnimeId, episode, 'SUB');
+    }
+    case 'HENTAILA': {
+      const api = new HentaiLAAPI();
+      return await api.getEpisodeSource(providerAnimeId, episode);
+    }
+    case 'LATINOHENTAI': {
+      const api = new LatinoHentaiAPI();
+      return await api.getEpisodeSource(providerAnimeId, episode);
     }
   }
 

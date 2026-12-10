@@ -80,3 +80,48 @@ export const extractUqload = async (
     return null;
   }
 };
+
+/**
+ * Doodstream (dood.*, d0o0d.com, ds2play.com, playmogo.com... it changes
+ * domains often): the embed page has a /pass_md5/<...>/<token> path that
+ * returns the base of the video url; the final url is that base, 10
+ * random characters and the token. Returns a direct mp4 url, or null.
+ */
+export const extractDoodstream = async (
+  embedUrl: string,
+): Promise<string | null> => {
+  const response = await axios.get(embedUrl, {
+    timeout: 20000,
+    responseType: 'text',
+  });
+  // the embed redirects to the current domain: pass_md5 lives there
+  const finalUrl: string =
+    response.request?.responseURL ??
+    response.request?.res?.responseUrl ??
+    embedUrl;
+  const origin = new URL(finalUrl).origin;
+
+  const passPath = String(response.data).match(/\/pass_md5\/[^'"\s]+/)?.[0];
+  if (!passPath) return null;
+  const token = passPath.split('/').pop();
+
+  const { data: base } = await axios.get(`${origin}${passPath}`, {
+    timeout: 20000,
+    responseType: 'text',
+  });
+  if (!/^https?:\/\//.test(String(base))) return null;
+
+  const chars =
+    'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+  const random = Array.from(
+    { length: 10 },
+    () => chars[Math.floor(Math.random() * chars.length)],
+  ).join('');
+  return `${String(base).trim()}${random}?token=${token}&expiry=${Date.now()}`;
+};
+
+/** embed url of a Doodstream mirror */
+export const isDoodstream = (url: string) =>
+  /\/\/(?:[a-z0-9-]+\.)*(?:d[o0]+d[a-z0-9]*|dood[a-z]*|ds2play|ds2video|playmogo|doply|vidply|dooood)\.[a-z]+\//i.test(
+    url,
+  );

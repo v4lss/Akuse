@@ -30,7 +30,9 @@ export type Provider =
   | 'ANIMEHEAVEN'
   | 'ANIMEUNITY'
   | 'LATINO'
-  | 'ANIMEAV1_SUB';
+  | 'ANIMEAV1_SUB'
+  | 'HENTAILA'
+  | 'LATINOHENTAI';
 
 interface Option {
   value: any;
@@ -40,6 +42,8 @@ interface Option {
 export const LANGUAGE_OPTIONS: Option[] = [
   { value: 'LATINO', label: '🇲🇽 Latino (AnimeAV1 + LatAnime)' },
   { value: 'ANIMEAV1_SUB', label: '🇪🇸 AnimeAV1 (Sub Español)' },
+  { value: 'HENTAILA', label: '🔞 HentaiLA (Sub Español)' },
+  { value: 'LATINOHENTAI', label: '🔞 LatinoHentai (Latino)' },
   { value: 'YUKI', label: '🇺🇸 Yuki' },
   { value: 'ANIMEUNITY', label: '🇮🇹 AnimeUnity' },
   { value: 'MAZE', label: '🇺🇸 Maze' },
