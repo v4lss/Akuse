@@ -264,11 +264,80 @@
 }
 
 .bottom-controls {
-  align-items: center;
-  flex-direction: row;
-  gap: 20px;
-  margin-bottom: 20px;
+  height: auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  margin-bottom: 18px;
   bottom: 0;
+}
+
+/* bottom bar: play, next, volume, time | settings, episodes, PiP, fullscreen */
+.bottom-controls .controls-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.bottom-controls .controls-left,
+.bottom-controls .controls-right,
+.bottom-controls .player-menu {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+}
+
+.bottom-controls .player-menu {
+  position: relative;
+}
+
+.bottom-controls .video-time {
+  color: var(--font-1);
+  font-size: 1.4rem;
+  font-family: sans-serif;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+  margin: 0;
+}
+
+.bottom-controls .video-time .separator {
+  color: var(--font-2);
+}
+
+.bottom-controls .volume-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bottom-controls .volume-control input[type='range'] {
+  width: 0;
+  opacity: 0;
+  height: 4px;
+  margin: 0;
+  appearance: none;
+  border-radius: 2px;
+  background: linear-gradient(
+    to right,
+    var(--font-1) var(--volume),
+    var(--color-transparency) var(--volume)
+  );
+  cursor: pointer;
+  transition: width 0.15s ease-out, opacity 0.15s ease-out;
+}
+
+.bottom-controls .volume-control:hover input[type='range'],
+.bottom-controls .volume-control input[type='range']:focus {
+  width: 90px;
+  opacity: 1;
+}
+
+.bottom-controls .volume-control input[type='range']::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--font-1);
 }
 
 .up-controls .left {
@@ -332,9 +401,9 @@
   margin-left: 10px;
 }
 
-.up-controls .dropdown {
+.player-menu .dropdown {
   position: absolute;
-  top: 60px;
+  bottom: 56px;
   right: 0;
   display: block;
   opacity: 0;
@@ -347,29 +416,29 @@
   pointer-events: auto;
 }
 
-.up-controls .other-episodes-content .dropdown {
+.player-menu .other-episodes-content .dropdown {
   width: 750px;
   max-height: 473px;
   overflow-y: auto;
   overflow-x: hidden;
 }
 
-.up-controls .other-episodes-content .dropdown .episode {
+.player-menu .other-episodes-content .dropdown .episode {
   display: flex;
   flex-direction: column;
   gap: 22px;
   padding: 16px;
 }
 
-.up-controls .other-episodes-content .dropdown .episode:hover {
+.player-menu .other-episodes-content .dropdown .episode:hover {
   background-color: var(--color-1);
 }
 
-.up-controls .other-episodes-content .dropdown .episode.active {
+.player-menu .other-episodes-content .dropdown .episode.active {
   background-color: var(--color-1);
 }
 
-.up-controls .other-episodes-content .dropdown .episode .title {
+.player-menu .other-episodes-content .dropdown .episode .title {
   position: relative;
   font-size: 1.3rem;
   font-weight: var(--font-weight);
@@ -381,11 +450,11 @@
   overflow: hidden;
 }
 
-.up-controls .other-episodes-content .dropdown .episode .title span.number {
+.player-menu .other-episodes-content .dropdown .episode .title span.number {
   color: var(--font-3);
 }
 
-.up-controls .other-episodes-content .dropdown .episode .title span.main {
+.player-menu .other-episodes-content .dropdown .episode .title span.main {
   color: var(--font-1);
   display: inline-flex;
   width: 70%;
@@ -395,7 +464,7 @@
   vertical-align: top;
 }
 
-.up-controls .other-episodes-content .dropdown .episode .title span.current-tag {
+.player-menu .other-episodes-content .dropdown .episode .title span.current-tag {
   position: absolute;
   top: 3px;
   right: 0;
@@ -404,18 +473,18 @@
   text-transform: uppercase;
 }
 
-.up-controls .other-episodes-content .dropdown .episode .content {
+.player-menu .other-episodes-content .dropdown .episode .content {
   width: 100%;
   display: flex;
   gap: 22px;
   border-radius: var(--border-radius);
 }
 
-.up-controls .other-episodes-content .dropdown .episode .content.pressable {
+.player-menu .other-episodes-content .dropdown .episode .content.pressable {
   cursor: pointer;
 }
 
-.up-controls .other-episodes-content .dropdown .episode .content img {
+.player-menu .other-episodes-content .dropdown .episode .content img {
   width: 270px;
   height: 100%;
   aspect-ratio: 1.78 / 1;
@@ -424,7 +493,7 @@
   transition: var(--transition);
 }
 
-.up-controls .other-episodes-content .dropdown .episode .content .info {
+.player-menu .other-episodes-content .dropdown .episode .content .info {
   display: flex;
   gap: 20px;
   color: var(--font-3);
@@ -439,11 +508,11 @@
   overflow: hidden;
 }
 
-.up-controls .settings-content .dropdown input[type='range'] {
+.player-menu .settings-content .dropdown input[type='range'] {
   accent-color: var(--font-1);
 }
 
-.up-controls .settings-content .dropdown li {
+.player-menu .settings-content .dropdown li {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -453,7 +522,7 @@
   color: var(--font-2);
 }
 
-.up-controls .settings-content .dropdown .provider-info {
+.player-menu .settings-content .dropdown .provider-info {
   display: flex;
   align-items: center;
   justify-content: flex-end;
@@ -466,7 +535,7 @@
   color: var(--font-3);
 }
 
-.up-controls .settings-content .dropdown .provider-info .dub {
+.player-menu .settings-content .dropdown .provider-info .dub {
   color: var(--font-3);
   background-color: var(--color-4);
   padding: 2px 5px;
@@ -474,37 +543,37 @@
   border-radius: var(--border-radius);
 }
 
-.up-controls .settings-content .dropdown li .i.label {
+.player-menu .settings-content .dropdown li .i.label {
   margin-right: 8px;
   width: 30px;
 }
 
-.up-controls .settings-content .dropdown li input,
-.up-controls .settings-content .dropdown li select,
-.up-controls .settings-content .dropdown li label {
+.player-menu .settings-content .dropdown li input,
+.player-menu .settings-content .dropdown li select,
+.player-menu .settings-content .dropdown li label {
   position: absolute;
   right: 15px;
 }
 
-.up-controls .settings-content .dropdown li select {
+.player-menu .settings-content .dropdown li select {
   background-color: transparent;
 }
 
-.up-controls .settings-content .dropdown li:hover {
+.player-menu .settings-content .dropdown li:hover {
   color: var(--font-1);
   background-color: var(--color-1);
 }
 
-.up-controls .settings-content .dropdown li:first-child:hover {
+.player-menu .settings-content .dropdown li:first-child:hover {
   border-radius: var(--border-radius) var(--border-radius) 0 0;
 }
 
-.up-controls .settings-content .dropdown li:last-child:hover {
+.player-menu .settings-content .dropdown li:last-child:hover {
   border-radius: 0 0 var(--border-radius) var(--border-radius);
 }
 
 
-.up-controls .settings-content .dropdown li .activity-indicator {
+.player-menu .settings-content .dropdown li .activity-indicator {
   position: absolute;
   /* top: 0; */
   right: 25px;
@@ -521,13 +590,13 @@
   width: 36px;
 }
 
-.up-controls .b-player {
+.bottom-controls .b-player {
   color: var(--font-2);
   font-size: 2rem;
   transition: 0.1s ease-out;
 }
 
-.up-controls .b-player.active {
+.bottom-controls .b-player.active {
   color: var(--font-1);
 }
 
@@ -566,6 +635,6 @@
 
 .skip-button {
   right: 0;
-  bottom: 80px;
+  bottom: 90px;
   position: absolute;
 }

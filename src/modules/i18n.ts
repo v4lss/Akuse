@@ -35,6 +35,13 @@ const ES: Record<string, string> = {
   'Log-In': 'Iniciar sesión',
   Login: 'Iniciar sesión',
   'Insert auth code': 'Insertar código',
+  'Mute': 'Silenciar',
+  'Unmute': 'Activar sonido',
+  'Pause': 'Pausar',
+  'Play': 'Reproducir',
+  'Next episode': 'Siguiente episodio',
+  'Trending Hentai': 'Hentai en tendencia',
+  'Most Popular Hentai': 'Hentai más popular',
   'Paste your AniList token': 'Pega tu token de AniList',
   'Accept on the AniList page that just opened, copy the token it shows and paste it here.':
     'Acepta en la página de AniList que se acaba de abrir, copia el token que aparece y pégalo aquí.',

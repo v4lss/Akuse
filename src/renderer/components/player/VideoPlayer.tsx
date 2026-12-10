@@ -31,7 +31,7 @@ import { EpisodeInfo } from '../../../types/types';
 import { ButtonMain } from '../Buttons';
 import BottomControls from './BottomControls';
 import MidControls from './MidControls';
-import TopControls from './TopControls';
+import TopControls, { PlayerMenuButtons } from './TopControls';
 import { t } from '../../../modules/i18n';
 import { getSeasonFromTitles } from '../../../modules/utils';
 import { RELEASES_URL } from '../../../constants/utils';
@@ -1020,24 +1020,12 @@ const VideoPlayer: React.FC<{
             onDoubleClick={toggleFullScreenWithoutPropagation}
           >
             <TopControls
-              videoRef={videoRef}
-              hls={hlsData}
               listAnimeData={listAnime}
-              episodesInfo={episodeList}
               episodeNumber={episodeNumber}
               episodeTitle={episodeTitle}
-              subtitleTracks={subtitleTracks}
-              showNextEpisodeButton={showNextEpisodeButton}
-              showPreviousEpisodeButton={showPreviousEpisodeButton}
-              fullscreen={fullscreen}
-              onSubtitleTrack={setSubtitleTrack}
-              onFullScreentoggle={toggleFullScreen}
-              onPiPToggle={togglePiP}
-              onChangeEpisode={changeEpisode}
               onExit={handleExit}
               onClick={togglePlayingWithoutPropagation}
               onDblClick={toggleFullScreenWithoutPropagation}
-              onDropdownToggle={handleDropdownToggle}
             />
             <MidControls
               videoRef={videoRef}
@@ -1059,6 +1047,30 @@ const VideoPlayer: React.FC<{
               pauseVideo={pauseVideo}
               onClick={togglePlayingWithoutPropagation}
               onDblClick={toggleFullScreenWithoutPropagation}
+              playing={playing}
+              onNextEpisode={
+                showNextEpisodeButton
+                  ? () => changeEpisode(episodeNumber + 1)
+                  : undefined
+              }
+              rightControls={
+                <PlayerMenuButtons
+                  videoRef={videoRef}
+                  hls={hlsData}
+                  listAnimeData={listAnime}
+                  episodesInfo={episodeList}
+                  episodeNumber={episodeNumber}
+                  subtitleTracks={subtitleTracks}
+                  showNextEpisodeButton={showNextEpisodeButton}
+                  showPreviousEpisodeButton={showPreviousEpisodeButton}
+                  fullscreen={fullscreen}
+                  onSubtitleTrack={setSubtitleTrack}
+                  onFullScreentoggle={toggleFullScreen}
+                  onPiPToggle={togglePiP}
+                  onChangeEpisode={changeEpisode}
+                  onDropdownToggle={handleDropdownToggle}
+                />
+              }
             />
           </div>
           <video

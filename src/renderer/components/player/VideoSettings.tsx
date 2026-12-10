@@ -238,26 +238,6 @@ const VideoSettings = forwardRef<HTMLDivElement, SettingsProps>(
                 />
               )}
             </li>
-            <li className="volume">
-              <span onClick={toggleMute}>
-                {isMuted ? (
-                  <FontAwesomeIcon className="i label" icon={faVolumeXmark} />
-                ) : volume <= 0.3 ? (
-                  <FontAwesomeIcon className="i label" icon={faVolumeLow} />
-                ) : (
-                  <FontAwesomeIcon className="i label" icon={faVolumeHigh} />
-                )}
-                {t("Volume")}
-              </span>
-              <input
-                type="range"
-                min="0"
-                max="1"
-                step="0.1"
-                value={volume}
-                onChange={handleVolumeChange}
-              />
-            </li>
             <li className="playback">
               <span>
                 <FontAwesomeIcon className="i label" icon={faClock} />

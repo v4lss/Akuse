@@ -1,4 +1,4 @@
-import { useContext } from 'react';
+import { useContext, useEffect, useState } from 'react';
 
 import { getTitle } from '../../modules/utils';
 import { ListAnimeData, UserInfo } from '../../types/anilistAPITypes';
@@ -8,8 +8,51 @@ import Slideshow from '../components/Slideshow';
 import Store from 'electron-store'
 import Heading from '../components/Heading';
 import { t } from '../../modules/i18n';
+import { searchFilteredAnime } from '../../modules/anilist/anilistApi';
+import { animeDataToListAnimeData } from '../../modules/utils';
 
 const STORE = new Store()
+
+type AdultRows = { trending: ListAnimeData[]; popular: ListAnimeData[] };
+// fetched once per session, reused when coming back to the tab
+let adultRowsCache: Promise<AdultRows> | null = null;
+
+const fetchAdultRows = (): Promise<AdultRows> => {
+  if (!adultRowsCache) {
+    const row = async (sort: string) =>
+      animeDataToListAnimeData(
+        await searchFilteredAnime(
+          `genre: "Hentai", isAdult: true, sort: ${sort}, type: ANIME`,
+          null,
+        ),
+      ).slice(0, 20);
+    adultRowsCache = Promise.all([
+      row('TRENDING_DESC'),
+      row('POPULARITY_DESC'),
+    ]).then(([trending, popular]) => ({ trending, popular }));
+    adultRowsCache.catch(() => {
+      adultRowsCache = null;
+    });
+  }
+  return adultRowsCache;
+};
+
+/** hentai rows for the home tab, only when +18 content is enabled */
+const useAdultRows = (): AdultRows | undefined => {
+  const enabled = STORE.get('adult_content') as boolean;
+  const [rows, setRows] = useState<AdultRows>();
+  useEffect(() => {
+    if (!enabled) return;
+    let alive = true;
+    fetchAdultRows()
+      .then((r) => alive && setRows(r))
+      .catch((error) => console.log('Adult rows error: ' + error));
+    return () => {
+      alive = false;
+    };
+  }, [enabled]);
+  return enabled ? rows : undefined;
+};
 
 interface Tab1Props {
   userInfo?: UserInfo
@@ -30,6 +73,7 @@ const Tab1: React.FC<Tab1Props> = ({
 }) => {
   // const [fetchedRecommended, setFetchedRecommended] = useState<boolean>(false);
   const hasHistory = useContext(AuthContext);
+  const adultRows = useAdultRows();
   const recommendedFrom = hasHistory &&
                           recommendedAnime &&
                           recommendedAnime.length > 0 &&
@@ -65,6 +109,18 @@ const Tab1: React.FC<Tab1Props> = ({
               />
             )}
             <AnimeSection title={t("Most Popular")} animeData={mostPopularAnime} />
+            {adultRows && (
+              <>
+                <AnimeSection
+                  title={t('Trending Hentai')}
+                  animeData={adultRows.trending}
+                />
+                <AnimeSection
+                  title={t('Most Popular Hentai')}
+                  animeData={adultRows.popular}
+                />
+              </>
+            )}
             {/* <AnimeSection title="Next Releases" animeData={nextReleasesAnime} /> */}
           </div>
         </main>

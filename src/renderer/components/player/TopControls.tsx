@@ -41,22 +41,21 @@ interface TopControlsProps {
   onDropdownToggle: (isDropdownOpen: boolean) => void;
 }
 
-const TopControls: React.FC<TopControlsProps> = ({
+/** settings, episodes, picture-in-picture and fullscreen buttons */
+export const PlayerMenuButtons: React.FC<
+  Omit<TopControlsProps, 'onExit' | 'onClick' | 'onDblClick' | 'episodeTitle'>
+> = ({
   videoRef,
   hls,
   listAnimeData,
   episodesInfo,
   episodeNumber,
-  episodeTitle,
   showPreviousEpisodeButton,
   showNextEpisodeButton,
   fullscreen,
   onFullScreentoggle,
   onPiPToggle,
   onChangeEpisode,
-  onExit,
-  onClick,
-  onDblClick,
   onDropdownToggle,
   subtitleTracks,
   onSubtitleTrack,
@@ -77,20 +76,7 @@ const TopControls: React.FC<TopControlsProps> = ({
   };
 
   return (
-    <div className="up-controls" onClick={onClick} onDoubleClick={onDblClick}>
-      <div className="left">
-        <div className="info exit-video" onClick={onExit}>
-          <span className="title">{listAnimeData.media.title?.english}</span>
-          <span className="back">
-            <FontAwesomeIcon className="i" icon={faAngleLeft} />
-            <span className="episode">
-              {`${t('Ep. {n}', { n: episodeNumber })} - ${episodeTitle}`}
-            </span>
-          </span>
-        </div>
-      </div>
-      <div className="center" />
-      <div className="right">
+    <div className="player-menu">
         <VideoSettings
           show={showSettings}
           subtitleTracks={subtitleTracks?.filter(
@@ -141,9 +127,35 @@ const TopControls: React.FC<TopControlsProps> = ({
             }
           </div>
         </button>
-      </div>
     </div>
   );
 };
+
+/** anime title and episode (click: back to the anime page) */
+const TopControls: React.FC<
+  Pick<
+    TopControlsProps,
+    | 'listAnimeData'
+    | 'episodeNumber'
+    | 'episodeTitle'
+    | 'onExit'
+    | 'onClick'
+    | 'onDblClick'
+  >
+> = ({ listAnimeData, episodeNumber, episodeTitle, onExit, onClick, onDblClick }) => (
+  <div className="up-controls" onClick={onClick} onDoubleClick={onDblClick}>
+    <div className="left">
+      <div className="info exit-video" onClick={onExit}>
+        <span className="title">{listAnimeData.media.title?.english}</span>
+        <span className="back">
+          <FontAwesomeIcon className="i" icon={faAngleLeft} />
+          <span className="episode">
+            {`${t('Ep. {n}', { n: episodeNumber })} - ${episodeTitle}`}
+          </span>
+        </span>
+      </div>
+    </div>
+  </div>
+);
 
 export default TopControls;

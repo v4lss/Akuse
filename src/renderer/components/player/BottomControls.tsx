@@ -1,7 +1,17 @@
 import Store from 'electron-store';
 import { useEffect, useRef, useState } from 'react';
 import { formatTime } from '../../../modules/utils';
-import { faPlus } from '@fortawesome/free-solid-svg-icons';
+import {
+  faForwardStep,
+  faPause,
+  faPlay,
+  faPlus,
+  faVolumeHigh,
+  faVolumeLow,
+  faVolumeXmark,
+} from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { t } from '../../../modules/i18n';
 import { ButtonMain } from '../Buttons';
 import { SkipEvent } from '../../../types/aniskipTypes';
 const STORE = new Store();
@@ -17,7 +27,73 @@ interface BottomControlsProps {
   pauseVideo: () => void;
   onClick?: (event: any) => void;
   onDblClick?: (event: any) => void;
+  playing: boolean;
+  onNextEpisode?: () => void;
+  /** settings, episodes, picture-in-picture, fullscreen */
+  rightControls?: React.ReactNode;
 }
+
+/** mute button + slider, like any player (synced with the video) */
+const VolumeControl: React.FC<{
+  videoRef: React.RefObject<HTMLVideoElement>;
+}> = ({ videoRef }) => {
+  const [volume, setVolume] = useState<number>(
+    (STORE.get('volume') as number) ?? 1,
+  );
+  const [muted, setMuted] = useState(false);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    const sync = () => {
+      setVolume(video.volume);
+      setMuted(video.muted);
+    };
+    sync();
+    video.addEventListener('volumechange', sync);
+    return () => video.removeEventListener('volumechange', sync);
+  }, [videoRef]);
+
+  const toggleMute = () => {
+    if (videoRef.current) videoRef.current.muted = !videoRef.current.muted;
+  };
+
+  const changeVolume = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const value = parseFloat(event.target.value);
+    if (!videoRef.current) return;
+    videoRef.current.volume = value;
+    videoRef.current.muted = value === 0;
+    STORE.set('volume', value);
+  };
+
+  const shown = muted ? 0 : volume;
+  return (
+    <div className="volume-control">
+      <button className="b-player" onClick={toggleMute}>
+        <div className="tooltip">
+          <FontAwesomeIcon
+            className="i"
+            icon={
+              shown === 0 ? faVolumeXmark : shown <= 0.4 ? faVolumeLow : faVolumeHigh
+            }
+          />
+          <span className="tooltip-text">
+            {muted ? t('Unmute') : t('Mute')}
+          </span>
+        </div>
+      </button>
+      <input
+        type="range"
+        min="0"
+        max="1"
+        step="0.05"
+        value={shown}
+        onChange={changeVolume}
+        style={{ ['--volume' as any]: `${shown * 100}%` }}
+      />
+    </div>
+  );
+};
 
 const BottomControls: React.FC<BottomControlsProps> = ({
   videoRef,
@@ -30,6 +106,9 @@ const BottomControls: React.FC<BottomControlsProps> = ({
   pauseVideo,
   onClick,
   onDblClick,
+  playing,
+  onNextEpisode,
+  rightControls,
 }) => {
   const videoTimelineRef = useRef<HTMLDivElement>(null);
 
@@ -158,8 +237,6 @@ const BottomControls: React.FC<BottomControlsProps> = ({
         />
       </div>
 
-      <p className="current-time">{videoCurrentTime}</p>
-
       <div
         className={`video-timeline${isDragging ? ' is-dragging' : ''}`}
         ref={videoTimelineRef}
@@ -192,9 +269,36 @@ const BottomControls: React.FC<BottomControlsProps> = ({
         </div>
       </div>
 
-      <p className="video-duration" onClick={handleShowDuration}>
-        {showDuration ? videoDuration : `-${remainingTime}`}
-      </p>
+      <div className="controls-row">
+        <div className="controls-left">
+          <button
+            className="b-player"
+            onClick={() => (playing ? pauseVideo() : playVideo())}
+          >
+            <div className="tooltip">
+              <FontAwesomeIcon className="i" icon={playing ? faPause : faPlay} />
+              <span className="tooltip-text">
+                {playing ? t('Pause') : t('Play')}
+              </span>
+            </div>
+          </button>
+          {onNextEpisode && (
+            <button className="b-player" onClick={onNextEpisode}>
+              <div className="tooltip">
+                <FontAwesomeIcon className="i" icon={faForwardStep} />
+                <span className="tooltip-text">{t('Next episode')}</span>
+              </div>
+            </button>
+          )}
+          <VolumeControl videoRef={videoRef} />
+          <p className="video-time" onClick={handleShowDuration}>
+            {videoCurrentTime}
+            <span className="separator"> / </span>
+            {showDuration ? videoDuration : `-${remainingTime}`}
+          </p>
+        </div>
+        <div className="controls-right">{rightControls}</div>
+      </div>
     </div>
   );
 };
