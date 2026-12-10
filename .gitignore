@@ -44,3 +44,6 @@ src/modules/clientData*.ts
 *.blockmap
 *.AppImage
 *.dmg
+
+# Tauri
+release/tauri-dist/

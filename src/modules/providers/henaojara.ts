@@ -53,7 +53,7 @@ const isLatino = (result: HenaoJaraResult) =>
   /latino/i.test(result.title) || /latino/.test(result.id);
 
 /** title without "Latino" / "Audio Latino", comparable with AniList */
-const comparable = (title: string) =>
+export const comparable = (title: string) =>
   normalizeTitle(title.replace(/\baudio\b/gi, ' '));
 
 class HenaoJaraAPI {
@@ -75,20 +75,6 @@ class HenaoJaraAPI {
   };
 
   /** one page (24 entries) of every anime with "Latino" in the title */
-  latinoCatalogPage = async (page: number): Promise<string[]> => {
-    const base = await getBaseUrl();
-    const { data: html } = await axios.get(
-      `${base}/animes?buscar=latino&pag=${page}`,
-      { timeout: 20000, responseType: 'text' },
-    );
-    const titles = [
-      ...String(html).matchAll(/title="Ver Anime (.*?) Online Gratis"/g),
-    ].map((match) => match[1]);
-    return [...new Set(titles.filter((title) => /latino/i.test(title)))].map(
-      comparable,
-    );
-  };
-
   searchInProvider = async (
     query: string,
   ): Promise<HenaoJaraResult[] | null> => {

@@ -1,8 +1,8 @@
 import Store from 'electron-store';
 
 import type { Media } from '../types/anilistGraphQLTypes';
-import HenaoJaraAPI from './providers/henaojara';
-import LatAnimeAPI from './providers/latanime';
+import { invoke } from '@tauri-apps/api/core';
+import { comparable } from './providers/henaojara';
 
 /**
  * List of the animes that exist in Español Latino, used for the
@@ -20,8 +20,6 @@ const STORE = new Store();
 const CATALOG_KEY = 'latino_catalog';
 const CONFIRMED_KEY = 'latino_confirmed';
 const MAX_AGE = 3 * 24 * 60 * 60 * 1000;
-const MAX_PAGES = 60;
-const PARALLEL = 6;
 // bump when the sources change, so the stored list is downloaded again
 const CATALOG_VERSION = 2;
 
@@ -71,43 +69,15 @@ const notify = () => {
   listeners.forEach((listener) => listener());
 };
 
-/** reads pages (in batches) until one comes back empty */
-const crawlPages = async (
-  getPage: (page: number) => Promise<string[]>,
-): Promise<string[]> => {
-  const found: string[] = [];
-
-  for (let first = 1; first <= MAX_PAGES; first += PARALLEL) {
-    const pages = [...Array(PARALLEL)].map((_, index) => first + index);
-    const results = await Promise.all(
-      pages.map((page) => getPage(page).catch(() => null)),
-    );
-
-    let ended = false;
-    for (const result of results) {
-      if (result === null) continue;
-      if (result.length === 0) ended = true;
-      found.push(...result);
-    }
-    if (ended) break;
-  }
-  return found;
-};
-
+/** both catalogs are downloaded and parsed in Rust (src-tauri/src/scraping) */
 const crawlCatalog = async (): Promise<string[]> => {
-  const latanime = new LatAnimeAPI();
-  const henaojara = new HenaoJaraAPI();
-
-  const [fromLatAnime, fromHenaoJara] = await Promise.all([
-    crawlPages(async (page) =>
-      (await latanime.catalogPage(page)).map((entry) =>
-        normalizeTitle(entry.title),
-      ),
-    ),
-    crawlPages((page) => henaojara.latinoCatalogPage(page)),
-  ]);
-
-  return [...new Set([...fromLatAnime, ...fromHenaoJara])].filter(Boolean);
+  const { latanime, henaojara } = await invoke<{
+    latanime: string[];
+    henaojara: string[];
+  }>('latino_catalog');
+  return [
+    ...new Set([...latanime.map(normalizeTitle), ...henaojara.map(comparable)]),
+  ].filter(Boolean);
 };
 
 /** loads the catalog (from the store, or downloads it); runs once */

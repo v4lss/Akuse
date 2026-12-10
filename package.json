@@ -43,7 +43,11 @@
     "start:main": "cross-env NODE_ENV=development electronmon -r ts-node/register/transpile-only .",
     "start:preload": "cross-env NODE_ENV=development TS_NODE_TRANSPILE_ONLY=true webpack --config ./.erb/configs/webpack.config.preload.dev.ts",
     "start:renderer": "cross-env NODE_ENV=development TS_NODE_TRANSPILE_ONLY=true webpack serve --config ./.erb/configs/webpack.config.renderer.dev.ts",
-    "test": "jest"
+    "test": "jest",
+    "tauri:web": "cross-env NODE_ENV=development TS_NODE_TRANSPILE_ONLY=true webpack serve --config ./.erb/configs/webpack.config.tauri.ts",
+    "tauri:web:build": "cross-env NODE_ENV=production TS_NODE_TRANSPILE_ONLY=true webpack --config ./.erb/configs/webpack.config.tauri.ts",
+    "tauri:dev": "tauri dev",
+    "tauri:build": "tauri build"
   },
   "browserslist": [],
   "prettier": {
@@ -99,6 +103,8 @@
     "@fortawesome/free-regular-svg-icons": "^6.5.2",
     "@fortawesome/free-solid-svg-icons": "^6.5.2",
     "@fortawesome/react-fontawesome": "^0.2.1",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-opener": "^2.7.3",
     "akuse-beta": "file:",
     "axios": "^1.6.8",
     "cheerio": "^1.0.0",
@@ -111,6 +117,7 @@
     "genversion": "^3.2.0",
     "hls.js": "^1.5.8",
     "path": "^0.12.7",
+    "path-browserify": "^1.0.1",
     "react": "^18.3.1",
     "react-activity": "^2.1.3",
     "react-dom": "^18.3.1",
@@ -119,13 +126,15 @@
     "react-player": "^2.16.0",
     "react-router-dom": "^6.16.0",
     "sofamaxxing.ts": "file:vendor/sofamaxxing.ts",
-    "stream": "^0.0.2"
+    "stream": "^0.0.2",
+    "url": "^0.11.4"
   },
   "devDependencies": {
     "@electron/notarize": "^2.1.0",
     "@electron/rebuild": "^3.3.0",
     "@pmmmwh/react-refresh-webpack-plugin": "^0.5.11",
     "@svgr/webpack": "^8.1.0",
+    "@tauri-apps/cli": "^2.13.0",
     "@teamsupercell/typings-for-css-modules-loader": "^2.5.2",
     "@testing-library/jest-dom": "^6.1.3",
     "@testing-library/react": "^14.0.0",

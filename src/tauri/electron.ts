@@ -1,0 +1,182 @@
+/**
+ * The few `electron` APIs the interface uses, implemented on Tauri.
+ * Channels that were handled by Electron's main process live here now;
+ * only Discord, saving files and installing updates go to Rust.
+ */
+import axios from 'axios';
+import { invoke } from '@tauri-apps/api/core';
+import { getVersion } from '@tauri-apps/api/app';
+import { getCurrentWindow } from '@tauri-apps/api/window';
+import { openUrl } from '@tauri-apps/plugin-opener';
+import Store from './store';
+import { clientData } from '../modules/clientData';
+import { t } from '../modules/i18n';
+import {
+  OPEN_NEW_ISSUE_URL,
+  RELEASES_URL,
+  SPONSOR_URL,
+} from '../constants/utils';
+
+export type IpcRendererEvent = { sender: null };
+type Listener = (event: IpcRendererEvent, ...args: any[]) => void;
+
+const STORE = new Store();
+const listeners = new Map<string, Set<Listener>>();
+const emit = (channel: string, ...args: any[]) =>
+  listeners.get(channel)?.forEach((listener) => listener({ sender: null }, ...args));
+
+// implicit grant: AniList shows the token on its pin page (no client secret)
+const AUTH_URL = `https://anilist.co/api/v2/oauth/authorize?client_id=${clientData.clientId}&response_type=token`;
+const LATEST_RELEASE_API = 'https://api.github.com/repos/v4lss/Akuse/releases/latest';
+
+/* Discord: the texts are built here (they need the app language) */
+const setPresence = async (data: any = {}) => {
+  const { getRandomDiscordPhrase } = await import('../modules/utils');
+  invoke('set_presence', {
+    activity: {
+      details: data.details || t('🌸 Watch anime without ads.'),
+      state: data.state || getRandomDiscordPhrase(),
+      // null: no clock (paused); undefined: counting from now
+      startTimestamp:
+        data.startTimestamp === null ? null : data.startTimestamp || Date.now(),
+      endTimestamp: data.endTimestamp ?? null,
+      largeImageKey: data.largeImageKey || 'icon',
+      largeImageText: data.largeImageText || 'akuse',
+      smallImageKey: data.smallImageKey ?? null,
+      buttons: data.buttons || [{ label: t('Download akuse'), url: RELEASES_URL }],
+    },
+  }).catch(console.error);
+};
+
+/** accepts the token itself, or a link / text containing access_token= */
+const handleLogin = async (input: unknown) => {
+  try {
+    const text = String(input ?? '').trim();
+    const token = text.match(/access_token=([^&\s]+)/)?.[1] ?? text;
+    if (!token) throw new Error('empty token');
+
+    // check it before saving: AniList answers who the token belongs to
+    const response = await axios.post(
+      'https://graphql.anilist.co',
+      { query: '{ Viewer { id } }' },
+      { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 },
+    );
+    if (!response.data?.data?.Viewer?.id) throw new Error('invalid token');
+
+    STORE.set('access_token', token);
+    STORE.set('logged', true);
+  } catch (error: any) {
+    console.log('login failed with error: ' + error.message);
+    window.alert(`${t('Login failed')}\n${t('The AniList token is not valid.')}`);
+  }
+  window.location.reload();
+};
+
+/* Updates: newest GitHub release vs this version */
+let installerUrl: string | null = null;
+
+const isNewer = (latest: string, current: string) => {
+  const a = latest.replace(/^v/, '').split('.').map(Number);
+  const b = current.split('.').map(Number);
+  for (let i = 0; i < 3; i += 1)
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) > (b[i] || 0);
+  return false;
+};
+
+const checkForUpdates = async () => {
+  if (process.env.NODE_ENV !== 'production') return;
+  try {
+    const { data } = await axios.get(LATEST_RELEASE_API, { timeout: 15000 });
+    const current = await getVersion();
+    const installer = data.assets?.find((asset: any) =>
+      /-setup\.exe$/i.test(asset.name),
+    );
+    if (!installer || !isNewer(data.tag_name, current)) return;
+
+    installerUrl = installer.browser_download_url;
+    emit('auto-update');
+    emit('update-available-info', {
+      version: data.tag_name.replace(/^v/, ''),
+      releaseNotes: data.body ?? '',
+    });
+  } catch (error) {
+    console.log('update check failed', error);
+  }
+};
+
+const handlers: Record<string, (...args: any[]) => void> = {
+  'open-login-url': () => openUrl(AUTH_URL),
+  'open-sponsor-url': () => openUrl(SPONSOR_URL),
+  'open-issues-url': () => openUrl(OPEN_NEW_ISSUE_URL),
+  'handle-login': handleLogin,
+  logout: () => {
+    STORE.set('logged', false);
+    STORE.delete('access_token');
+    window.location.reload();
+  },
+  'update-presence': setPresence,
+  'language-changed': () => setPresence(),
+  'update-section': (...args) => emit('update-section', ...args),
+  'minimize-window': () => getCurrentWindow().minimize(),
+  'toggle-maximize-window': () => getCurrentWindow().toggleMaximize(),
+  'close-window': () => getCurrentWindow().close(),
+  'download-update': () => {
+    if (installerUrl) invoke('install_update', { url: installerUrl }).catch(console.error);
+  },
+};
+
+export const ipcRenderer = {
+  send(channel: string, ...args: any[]) {
+    const handler = handlers[channel];
+    if (handler) Promise.resolve(handler(...args)).catch(console.error);
+    else console.warn(`ipc channel not handled: ${channel}`);
+  },
+  async invoke(channel: string) {
+    if (channel === 'get-is-packaged') return process.env.NODE_ENV === 'production';
+    throw new Error(`ipc channel not handled: ${channel}`);
+  },
+  on(channel: string, listener: Listener) {
+    if (!listeners.has(channel)) listeners.set(channel, new Set());
+    listeners.get(channel)!.add(listener);
+    return ipcRenderer;
+  },
+  removeListener(channel: string, listener: Listener) {
+    listeners.get(channel)?.delete(listener);
+    return ipcRenderer;
+  },
+  removeAllListeners(channel: string) {
+    listeners.delete(channel);
+    return ipcRenderer;
+  },
+};
+
+/* App start */
+
+// installer download progress, sent by Rust
+import('@tauri-apps/api/event').then(({ listen }) =>
+  listen('downloading', (event) => emit('downloading', event.payload)),
+);
+
+// links that open new windows go to the user's browser; popups from
+// embedded players (iframes) never reach this and Rust blocks them
+window.open = ((url?: string | URL) => {
+  if (url) openUrl(String(url)).catch(console.error);
+  return null;
+}) as typeof window.open;
+document.addEventListener('click', (event) => {
+  const link = (event.target as HTMLElement)?.closest?.('a[href]') as HTMLAnchorElement | null;
+  if (link && (link.target === '_blank' || !link.href.startsWith(window.location.origin))) {
+    if (!/^https?:/.test(link.href)) return;
+    event.preventDefault();
+    openUrl(link.href).catch(console.error);
+  }
+});
+
+// the player uses the page fullscreen API: make the window follow it
+document.addEventListener('fullscreenchange', () => {
+  getCurrentWindow().setFullscreen(!!document.fullscreenElement).catch(console.error);
+});
+
+if (STORE.get('logged') !== true) STORE.set('logged', false);
+setPresence();
+setTimeout(checkForUpdates, 3000);

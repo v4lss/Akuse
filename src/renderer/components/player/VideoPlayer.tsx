@@ -3,6 +3,7 @@ import 'react-activity/dist/Dots.css';
 
 import { ISource, ISubtitle, IVideo } from '@consumet/extensions';
 import { faFastForward } from '@fortawesome/free-solid-svg-icons';
+import { proxify, refererOf } from '../../../tauri/http';
 import axios from 'axios';
 import { ipcRenderer } from 'electron';
 import Store from 'electron-store';
@@ -405,7 +406,7 @@ const VideoPlayer: React.FC<{
 
     track = document.createElement('track');
     track.setAttribute('kind', 'captions');
-    track.setAttribute('src', subtitleTrack.url);
+    track.setAttribute('src', proxify(subtitleTrack.url));
     videoRef.current.appendChild(track);
 
     track.track.mode = 'showing';
@@ -441,7 +442,7 @@ const VideoPlayer: React.FC<{
           () => playVideoAndSetTime(),
           { once: true },
         );
-        videoRef.current.src = video.url;
+        videoRef.current.src = proxify(video.url, refererOf(headers));
       }
     }
   };
@@ -454,7 +455,11 @@ const VideoPlayer: React.FC<{
     const url = video.url;
     try {
       if (Hls.isSupported() && videoRef.current) {
-        var hls = new Hls();
+        const referer = refererOf(headers);
+        var hls = new Hls({
+          // playlists and segments through the Rust proxy (CORS, Referer)
+          xhrSetup: (xhr, url) => xhr.open('GET', proxify(url, referer), true),
+        });
         hls.loadSource(url);
         if (
           subtitles?.some(

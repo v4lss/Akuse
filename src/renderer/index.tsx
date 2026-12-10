@@ -1,3 +1,5 @@
+// first: routes axios/fetch through Rust before any module uses them
+import '../tauri/http';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 

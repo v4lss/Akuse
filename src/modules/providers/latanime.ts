@@ -82,15 +82,6 @@ class LatAnimeAPI {
     return parseListing(html);
   };
 
-  /** one page (30 entries) of the "Latino" category of the catalog */
-  catalogPage = async (page: number): Promise<LatAnimeResult[]> => {
-    const { data: html } = await axios.get(
-      `${BASE_URL}/animes?fecha=false&genero=false&letra=false&categoria=latino&p=${page}`,
-      { timeout: 20000, responseType: 'text' },
-    );
-    return parseListing(html);
-  };
-
   searchInProvider = async (query: string): Promise<LatAnimeResult[] | null> => {
     try {
       return await this.search(query);

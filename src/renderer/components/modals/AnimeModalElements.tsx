@@ -44,7 +44,6 @@ import {
 } from '../../../types/anilistGraphQLTypes';
 import { AuthContext } from '../../App';
 import { ButtonCircle, ButtonMain } from '../Buttons';
-import { stat } from 'fs';
 import Store from 'electron-store';
 import { getLanguage, t } from '../../../modules/i18n';
 import { getSpanishSynopsis } from '../../../modules/spanishInfo';

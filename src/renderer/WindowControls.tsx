@@ -29,7 +29,7 @@ const Element: React.FC<{
 const WindowControls = () => {
   return (
     <div className={'controls'}>
-      <div className="drag" />
+      <div className="drag" data-tauri-drag-region />
       <div className="elements">
         <Element icon={faMinus} ipcChannel="minimize-window" />
         <Element icon={faSquare} ipcChannel="toggle-maximize-window" />
