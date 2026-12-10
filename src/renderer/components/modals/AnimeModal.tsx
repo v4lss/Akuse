@@ -617,13 +617,16 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
                 />
               </div>
             </div>
-            <EpisodesSection
-              episodesInfo={episodesInfo}
-              episodesInfoHasFetched={episodesInfoHasFetched}
-              listAnimeData={listAnimeData}
-              loading={loading}
-              onPlay={searchMatch}
-            />
+            {/* a movie is one video: the watch button is enough */}
+            {listAnimeData.media.format !== 'MOVIE' && (
+              <EpisodesSection
+                episodesInfo={episodesInfo}
+                episodesInfoHasFetched={episodesInfoHasFetched}
+                listAnimeData={listAnimeData}
+                loading={loading}
+                onPlay={searchMatch}
+              />
+            )}
             {((relatedAnime && relatedAnime.length > 0) ||
               (recommendedAnime && recommendedAnime.length > 0)) && (
               <AnimeSections

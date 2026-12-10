@@ -40,6 +40,10 @@ interface SettingsProps {
   ) => Promise<boolean>;
 }
 
+/** usual name of a resolution, from the width (wide movies are shorter) */
+const qualityName = (width: number) =>
+  `${[2160, 1440, 1080, 720, 480].find((p) => width >= p * (16 / 9) * 0.9) ?? Math.round((width * 9) / 16)}p`;
+
 const VideoSettings = forwardRef<HTMLDivElement, SettingsProps>(
   (
     {
@@ -223,7 +227,7 @@ const VideoSettings = forwardRef<HTMLDivElement, SettingsProps>(
                 <FontAwesomeIcon className="i label" icon={faVideo} />
                 {t("Quality")}
               </span>
-              {hlsData && (
+              {hlsData && hlsData.levels?.length > 1 ? (
                 <Select
                   zIndex={13}
                   options={[
@@ -236,6 +240,16 @@ const VideoSettings = forwardRef<HTMLDivElement, SettingsProps>(
                   onChange={handleQualityChange}
                   width={110}
                 />
+              ) : (
+                // a single file (or stream) has one quality: show which
+                !!videoRef.current?.videoWidth && (
+                  <span
+                    className="quality-value"
+                    title={t('This source offers only this quality')}
+                  >
+                    {qualityName(videoRef.current.videoWidth)}
+                  </span>
+                )
               )}
             </li>
             <li className="playback">

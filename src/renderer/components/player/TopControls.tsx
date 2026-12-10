@@ -75,24 +75,25 @@ export const PlayerMenuButtons: React.FC<
 
   return (
     <div className="player-menu">
-        <VideoSettings
-          show={showSettings}
-          subtitleTracks={subtitleTracks?.filter(
-            (value) =>
-              value.lang &&
-              value.lang !== 'Thumbnails' &&
-              value.lang !== 'thumbnails',
-          )}
-          videoRef={videoRef}
-          ref={settingsRef}
-          hls={hls}
-          onSubtitleTrack={onSubtitleTrack}
-          onShow={(show) => {
-            closeOthers();
-            setShowSettings(show);
-          }}
-          onChangeEpisode={onChangeEpisode}
-        />
+      <VideoSettings
+        show={showSettings}
+        subtitleTracks={subtitleTracks?.filter(
+          (value) =>
+            value.lang &&
+            value.lang !== 'Thumbnails' &&
+            value.lang !== 'thumbnails',
+        )}
+        videoRef={videoRef}
+        ref={settingsRef}
+        hls={hls}
+        onSubtitleTrack={onSubtitleTrack}
+        onShow={(show) => {
+          closeOthers();
+          setShowSettings(show);
+        }}
+        onChangeEpisode={onChangeEpisode}
+      />
+      {listAnimeData.media.format !== 'MOVIE' && (
         <VideoEpisodesChange
           show={showEpisodesChange}
           onShow={(show) => {
@@ -105,25 +106,26 @@ export const PlayerMenuButtons: React.FC<
           showPreviousEpisodeButton={showPreviousEpisodeButton}
           onChangeEpisode={onChangeEpisode}
         />
-        <button className="b-player" onClick={onPiPToggle}>
-          <div className="tooltip">
-            <FontAwesomeIcon className="i" icon={faUpRightFromSquare} />
-            <span className="tooltip-text">{t('Picture-in-Picture')}</span>
-          </div>
-        </button>
-        <button className="b-player fullscreen" onClick={onFullScreentoggle}>
-          <div className="tooltip">
-            <FontAwesomeIcon
-              className="i"
-              icon={fullscreen ? faCompress : faExpand}
-            />
-            {
-              <span className="tooltip-text">
-                {fullscreen ? t('Exit Fullscreen') : t('Enter Fullscreen')}
-              </span>
-            }
-          </div>
-        </button>
+      )}
+      <button className="b-player" onClick={onPiPToggle}>
+        <div className="tooltip">
+          <FontAwesomeIcon className="i" icon={faUpRightFromSquare} />
+          <span className="tooltip-text">{t('Picture-in-Picture')}</span>
+        </div>
+      </button>
+      <button className="b-player fullscreen" onClick={onFullScreentoggle}>
+        <div className="tooltip">
+          <FontAwesomeIcon
+            className="i"
+            icon={fullscreen ? faCompress : faExpand}
+          />
+          {
+            <span className="tooltip-text">
+              {fullscreen ? t('Exit Fullscreen') : t('Enter Fullscreen')}
+            </span>
+          }
+        </div>
+      </button>
     </div>
   );
 };
@@ -139,7 +141,14 @@ const TopControls: React.FC<
     | 'onClick'
     | 'onDblClick'
   >
-> = ({ listAnimeData, episodeNumber, episodeTitle, onExit, onClick, onDblClick }) => (
+> = ({
+  listAnimeData,
+  episodeNumber,
+  episodeTitle,
+  onExit,
+  onClick,
+  onDblClick,
+}) => (
   <div className="up-controls" onClick={onClick} onDoubleClick={onDblClick}>
     <div className="left">
       <div className="info exit-video" onClick={onExit}>

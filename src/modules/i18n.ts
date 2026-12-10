@@ -166,6 +166,7 @@ const ES: Record<string, string> = {
   'Collecting cards in Greed Island.': 'Coleccionando cartas en Greed Island.',
   'This video could not be loaded. Try the other language.':
     'No se pudo cargar este vídeo. Prueba con el otro idioma.',
+  'This source offers only this quality': 'Esta fuente solo ofrece esta calidad',
   'Episode {n} was not found in this source.':
     'No se encontró el episodio {n} en esta fuente.',
   'Select source': 'Elegir fuente',
