@@ -5,12 +5,14 @@ import {
   faCalendar,
   faCircleUser,
   faCompass,
+  faFolder,
   IconDefinition,
 } from '@fortawesome/free-regular-svg-icons';
 import {
   faBookmark as faBookmarkFull,
   faCalendar as faCalendarFull,
   faCompass as faCompassFull,
+  faFolderOpen as faFolderOpenFull,
   faGear,
   faMagnifyingGlass,
   faMagnifyingGlassPlus,
@@ -34,7 +36,13 @@ const Li: React.FC<{
   onClick: () => void;
 }> = ({ text, icon, to, active, onClick }) => {
   return (
-    <Link to={to} className={active ? 'active' : ''} onClick={onClick}>
+    <Link
+      to={to}
+      className={active ? 'active' : ''}
+      onClick={onClick}
+      aria-label={text}
+      aria-current={active ? 'page' : undefined}
+    >
       <li className={active ? 'active' : ''} data-title={text}>
         <div className="i-wrapper">
           <FontAwesomeIcon className="i" icon={icon} />
@@ -86,6 +94,13 @@ const MainNavbar: React.FC<{ avatar?: string }> = ({ avatar }) => {
           active={activeTab === 1}
           onClick={() => setActiveTab(1)}
         />
+        <Li
+          text={t('Categories')}
+          icon={activeTab === 6 ? faFolderOpenFull : faFolder}
+          to="/tab6"
+          active={activeTab === 6}
+          onClick={() => setActiveTab(6)}
+        />
         {logged && (
           <Li
             text={t("Library")}
@@ -122,14 +137,16 @@ const MainNavbar: React.FC<{ avatar?: string }> = ({ avatar }) => {
               show={showUserModal}
               onClose={() => setShowUserModal(false)}
             />
-            <div
+            <button
+              type="button"
               className="img-wrapper"
+              aria-label={t('Profile')}
               onClick={() => {
                 setShowUserModal(true);
               }}
             >
-              <img src={avatar}></img>
-            </div>
+              <img src={avatar} alt="" />
+            </button>
           </>
         ) : (
           <LiLink

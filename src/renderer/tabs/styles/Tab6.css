@@ -1,0 +1,66 @@
+/* genres: one row of buttons that wraps; the chosen one has a light fill
+   (same treatment as the dub / subtitles choice on the anime page) */
+.categories-page .genre-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 10px 0 30px;
+}
+
+.categories-page .genre-list button {
+  min-height: 38px;
+  padding: 0 16px;
+  border: none;
+  border-radius: 8px;
+  background: var(--color-2);
+  color: var(--font-2);
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.categories-page .genre-list button:hover {
+  background: var(--color-3);
+  color: var(--font-1);
+}
+
+.categories-page .genre-list button[aria-pressed='true'] {
+  background: var(--font-1);
+  color: var(--color-0);
+  font-weight: 700;
+}
+
+.categories-page .genre-list button:focus-visible,
+.categories-page .categories-status button:focus-visible {
+  outline: 2px solid var(--font-1);
+  outline-offset: 2px;
+}
+
+.categories-page .categories-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin: 80px 0 0;
+  font-size: 1.1rem;
+  color: var(--font-2);
+}
+
+.categories-page .categories-status button {
+  min-height: 38px;
+  padding: 0 18px;
+  border: none;
+  border-radius: 8px;
+  background: var(--color-3);
+  color: var(--font-1);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .categories-page .genre-list button {
+    transition: none;
+  }
+}

@@ -37,6 +37,7 @@ import Tab2 from './tabs/Tab2';
 import Tab3 from './tabs/Tab3';
 import Tab4 from './tabs/Tab4';
 import Tab5 from './tabs/Tab5';
+import Tab6 from './tabs/Tab6';
 import WindowControls from './WindowControls';
 import { loadLatinoCatalog } from '../modules/latinoCatalog';
 
@@ -315,6 +316,7 @@ export default function App() {
               <Route path="/tab3" element={<Tab3 />} />
               <Route path="/tab4" element={<Tab4 viewerId={viewerId} />} />
               <Route path="/tab5" element={<Tab5 viewerId={viewerId} />} />
+              <Route path="/tab6" element={<Tab6 />} />
             </Routes>
           </MemoryRouter>
         </SkeletonTheme>
