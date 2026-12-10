@@ -41,25 +41,20 @@ import AutomaticProviderSearchModal from './AutomaticProviderSearchModal';
 import EpisodesSection from './EpisodesSection';
 import {
   checkAvailability,
-  checkLatinoAvailability,
-  findAvailableSource,
-  isLatinoSelected,
+  findMatch,
 } from '../../../modules/latinoAvailability';
-import { setLatinoConfirmed } from '../../../modules/latinoCatalog';
 import {
-  DEFAULT_FALLBACK_SOURCE,
+  knownLatino,
+  setLatinoConfirmed,
+} from '../../../modules/latinoCatalog';
+import {
+  Audio,
   getActiveSource,
-  getFallbackSource,
-  setFallbackSource,
+  getSavedAudio,
+  saveAudio,
   setSourceOverride,
+  sourceFor,
 } from '../../../modules/sourceOverride';
-import { LANGUAGE_OPTIONS } from '../../tabs/Tab4';
-
-const ADULT_SOURCE = 'HENTAILA';
-const ADULT_LATINO_SOURCE = 'LATINOHENTAI';
-
-const getSourceLabel = (source: string) =>
-  LANGUAGE_OPTIONS.find((option) => option.value === source)?.label ?? source;
 import { ModalPage, ModalPageShadow } from './Modal';
 import { t } from '../../../modules/i18n';
 
@@ -303,151 +298,131 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
     }
   };
 
-  // with the "Latino" source, check that a Latin Spanish version exists
-  const [latinoStatus, setLatinoStatus] = useState<
-    'checking' | 'available' | 'unavailable' | null
-  >(null);
+  // audio of this series: Latin Spanish dub or Spanish subtitles.
+  // Latin Spanish when it exists (unless the user picked subtitles for it)
+  const adult = !!listAnimeData.media.isAdult;
+  const [audio, setAudio] = useState<Audio>('SUB');
+  const startedRef = useRef(false);
+  // 'unknown' shows both options; playing falls back to subtitles if needed
+  const [latinoState, setLatinoState] = useState<
+    'unknown' | 'available' | 'unavailable'
+  >('unknown');
 
-  // true when the anime exists in Latin Spanish (only some episodes missing)
-  const [latinoHasEpisodes, setLatinoHasEpisodes] = useState(false);
+  const applyAudio = (value: Audio) => {
+    setAudio(value);
+    setSourceOverride(sourceFor(value, adult));
+  };
 
-  // language used for this anime when it has no Latin Spanish version
-  const [fallbackSource, setFallbackSourceState] = useState<string>(
-    getFallbackSource(),
-  );
-
-  const applyLanguage = (source: string, remember: boolean = true) => {
-    setFallbackSourceState(source);
-    if (source === 'LATINO') {
-      // back to Latin Spanish (e.g. only one episode was missing)
-      setSourceOverride(null);
-      return;
-    }
-    setSourceOverride(source);
-    if (remember) setFallbackSource(source);
-    setLatinoStatus('unavailable');
+  const chooseAudio = (value: Audio) => {
+    applyAudio(value);
+    saveAudio(listAnimeData.media.id!, value);
   };
 
   useEffect(() => {
     if (!show) return;
+    const saved = getSavedAudio(listAnimeData.media.id!);
+    const preferred: Audio =
+      saved ?? (STORE.get('source_flag') === 'ANIMEAV1_SUB' ? 'SUB' : 'LATINO');
 
-    setSourceOverride(null);
-    // adult (+18) anime are only on the adult sources: use them for this
-    // anime (Latin Spanish dub first when Latino is the chosen source)
-    if (listAnimeData.media.isAdult) {
-      setSourceOverride(ADULT_SOURCE);
-      setLatinoStatus(null);
-      let cancelled = false;
-      if (isLatinoSelected())
-        checkAvailability(listAnimeData, ADULT_LATINO_SOURCE).then(
-          (available) => {
-            if (available && !cancelled) setSourceOverride(ADULT_LATINO_SOURCE);
-          },
-        );
-      return () => {
-        cancelled = true;
-        setSourceOverride(null);
-      };
+    if (listAnimeData.media.status === 'NOT_YET_RELEASED') {
+      setLatinoState('unavailable');
+      applyAudio('SUB');
+      return () => setSourceOverride(null);
     }
-    if (
-      !isLatinoSelected() ||
-      listAnimeData.media.status === 'NOT_YET_RELEASED'
-    ) {
-      setLatinoStatus(null);
-      return;
-    }
+
+    // answer at once from the catalog / past checks, then confirm it
+    const known = adult ? null : knownLatino(listAnimeData.media);
+    const settle = (available: boolean) => {
+      setLatinoState(available ? 'available' : 'unavailable');
+      // never switch the source under an episode already started
+      if (!startedRef.current) applyAudio(available ? preferred : 'SUB');
+    };
+    startedRef.current = false;
+    if (known === null) {
+      setLatinoState('unknown');
+      applyAudio(preferred);
+    } else settle(known);
 
     let cancelled = false;
-    setLatinoStatus('checking');
-    (async () => {
-      const available = await checkLatinoAvailability(listAnimeData);
-      // remember it for the "Latino" tag on the cards
-      if (available) setLatinoConfirmed(listAnimeData.media.id!, true);
-      if (cancelled) return;
-      setLatinoHasEpisodes(available);
-      if (available) {
-        setLatinoStatus('available');
-        return;
-      }
-
-      // no Latin Spanish: use the first language that has this anime
-      const candidates = [
-        getFallbackSource(),
-        DEFAULT_FALLBACK_SOURCE,
-        ...LANGUAGE_OPTIONS.map((option) => option.value),
-      ].filter(
-        (source, index, all) =>
-          source !== 'LATINO' &&
-          source !== ADULT_SOURCE &&
-          source !== ADULT_LATINO_SOURCE &&
-          all.indexOf(source) === index,
-      );
-      const source = await findAvailableSource(listAnimeData, candidates);
-      if (cancelled) return;
-      applyLanguage(source ?? getFallbackSource(), !source);
-    })();
+    checkAvailability(listAnimeData, sourceFor('LATINO', adult)).then(
+      (available) => {
+        // remember it for the "Latino" tag on the cards
+        if (available && !adult) setLatinoConfirmed(listAnimeData.media.id!, true);
+        if (!cancelled && available !== known) settle(available);
+      },
+    );
     return () => {
       cancelled = true;
       setSourceOverride(null);
     };
   }, [show, listAnimeData.media.id]);
 
-  // automatic anilist-provider matching search
-  const searchMatch = async (episode: number) => {
-    setAnimeEpisodeNumber(episode);
-    setShowAutomaticProviderSerchModal(true);
-  };
+  const isLatinoSource = () =>
+    getActiveSource() === sourceFor('LATINO', adult);
 
-  const playEpisode = async (provAnimeId: string) => {
+  // episode clicked: find the series in the source and play it right away;
+  // the search window only opens when the series is not found at all
+  const searchMatch = async (episode: number) => {
+    startedRef.current = true;
+    setAnimeEpisodeNumber(episode);
     if (trailerRef.current) trailerRef.current.pause();
-    
     setShowPlayer(true);
     setLoading(true);
 
-    await getSourceFromProvider(provAnimeId, animeEpisodeNumber).then((video) => {
-      if (!video) {
-        setLoading(false);
-        setShowPlayer(false);
-        if (getActiveSource() === 'LATINO') {
-          // this episode has no Latin Spanish version: switch language
-          applyLanguage(getFallbackSource());
-          toast(
-            t('Episode {n} is not in Latin Spanish: playing it in {source}.', {
-              n: animeEpisodeNumber,
-              source: getSourceLabel(getFallbackSource()),
-            }),
-            { duration: 5000 },
-          );
-          setShowAutomaticProviderSerchModal(true);
-          return;
-        }
-        if (getActiveSource() === ADULT_LATINO_SOURCE) {
-          // not playable in Latin Spanish: the Spanish subtitles source
-          setSourceOverride(ADULT_SOURCE);
-          toast(
-            t('Episode {n} is not in Latin Spanish: playing it in {source}.', {
-              n: animeEpisodeNumber,
-              source: getSourceLabel(ADULT_SOURCE),
-            }),
-            { duration: 5000 },
-          );
-          setShowAutomaticProviderSerchModal(true);
-          return;
-        }
-        toast.error(
-          t('Episode {n} was not found in this source.', {
-            n: animeEpisodeNumber,
+    const match = await findMatch(listAnimeData, getActiveSource()).catch(
+      () => null,
+    );
+    if (match) {
+      playEpisode(match.id, episode);
+      return;
+    }
+    if (isLatinoSource()) {
+      applyAudio('SUB');
+      searchMatch(episode);
+      return;
+    }
+    setLoading(false);
+    setShowPlayer(false);
+    setShowAutomaticProviderSerchModal(true);
+  };
+
+  const playEpisode = async (
+    provAnimeId: string,
+    episode: number = animeEpisodeNumber,
+  ) => {
+    if (trailerRef.current) trailerRef.current.pause();
+    setShowPlayer(true);
+    setLoading(true);
+
+    const video = await getSourceFromProvider(provAnimeId, episode).catch(
+      () => null,
+    );
+    if (!video) {
+      setLoading(false);
+      setShowPlayer(false);
+      if (isLatinoSource()) {
+        // this episode has no Latin Spanish dub: play it subtitled
+        applyAudio('SUB');
+        toast(
+          t('Episode {n} is not dubbed in Latin Spanish: playing it subtitled.', {
+            n: episode,
           }),
-          { duration: 6000 },
+          { duration: 5000 },
         );
+        searchMatch(episode);
         return;
       }
-      // it plays in Latin Spanish: the card gets the "Latino" tag
-      if (getActiveSource() === 'LATINO')
-        setLatinoConfirmed(listAnimeData.media.id!, true);
-      setPlayerISource(video);
-      setProviderAnimeId(provAnimeId)
-    })
+      toast.error(
+        t('Episode {n} was not found in this source.', { n: episode }),
+        { duration: 6000 },
+      );
+      return;
+    }
+    // it plays in Latin Spanish: the card gets the "Latino" tag
+    if (getActiveSource() === 'LATINO')
+      setLatinoConfirmed(listAnimeData.media.id!, true);
+    setPlayerISource(video);
+    setProviderAnimeId(provAnimeId);
   };
 
   const handleLocalProgressChange = (localProgress: number) => {
@@ -508,33 +483,35 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
                 localProgress={localProgress}
                 onPlay={searchMatch}
                 loading={false} // loading disabled
-                unavailableText={
-                  latinoStatus === 'checking'
-                    ? t('Checking Latin Spanish...')
-                    : undefined
-                }
               />
 
-              {latinoStatus === 'unavailable' && (
-                <div className="language-fallback">
-                  <span>
-                    {latinoHasEpisodes
-                      ? t('Language:')
-                      : t('No Latin Spanish version. Watch in:')}
-                  </span>
-                  <select
-                    value={fallbackSource}
-                    onChange={(event) => applyLanguage(event.target.value)}
+              {latinoState === 'unavailable' ? (
+                // no Latin Spanish dub for this series: only subtitles exist
+                <div className="audio-choice">
+                  <span>{t('Spanish subtitles')}</span>
+                </div>
+              ) : (
+                <div
+                  className="audio-choice"
+                  role="radiogroup"
+                  aria-label={t('Audio')}
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={audio === 'LATINO'}
+                    onClick={() => chooseAudio('LATINO')}
                   >
-                    {LANGUAGE_OPTIONS.filter(
-                      (option) =>
-                        option.value !== 'LATINO' || latinoHasEpisodes,
-                    ).map((option) => (
-                      <option key={option.value} value={option.value}>
-                        {option.label}
-                      </option>
-                    ))}
-                  </select>
+                    {t('Latin Spanish dub')}
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={audio === 'SUB'}
+                    onClick={() => chooseAudio('SUB')}
+                  >
+                    {t('Spanish subtitles')}
+                  </button>
                 </div>
               )}
 

@@ -21,14 +21,6 @@ import { onSourceChanged } from '../../modules/latinoCatalog';
 const STORE = new Store();
 
 export type Provider =
-  | 'HIANIME'
-  | 'GOGOANIME'
-  | 'YUKI'
-  | 'MAZE'
-  | 'PAHE'
-  | 'ANIMEPARADISE'
-  | 'ANIMEHEAVEN'
-  | 'ANIMEUNITY'
   | 'LATINO'
   | 'ANIMEAV1_SUB'
   | 'HENTAILA'
@@ -40,18 +32,8 @@ interface Option {
 }
 
 export const LANGUAGE_OPTIONS: Option[] = [
-  { value: 'LATINO', label: '🇲🇽 Latino (AnimeAV1 + LatAnime)' },
-  { value: 'ANIMEAV1_SUB', label: '🇪🇸 AnimeAV1 (Sub Español)' },
-  { value: 'HENTAILA', label: '🔞 HentaiLA (Sub Español)' },
-  { value: 'LATINOHENTAI', label: '🔞 LatinoHentai (Latino)' },
-  { value: 'YUKI', label: '🇺🇸 Yuki' },
-  { value: 'ANIMEUNITY', label: '🇮🇹 AnimeUnity' },
-  { value: 'MAZE', label: '🇺🇸 Maze' },
-  { value: 'PAHE', label: '🇺🇸 Pahe' },
-  { value: 'ANIMEPARADISE', label: '🇺🇸 AnimeParadise' },
-  { value: 'ANIMEHEAVEN', label: '🇺🇸 AnimeHeaven' },
-  { value: 'HIANIME', label: '🌍 HiAnime' },
-  { value: 'GOGOANIME', label: '🇺🇸 Gogoanime' },
+  { value: 'LATINO', label: '🇲🇽 Español Latino' },
+  { value: 'ANIMEAV1_SUB', label: '🇪🇸 Sub Español' },
 ];
 
 const Element: React.FC<{
@@ -154,9 +136,6 @@ const Tab4: React.FC<{ viewerId: number | null }> = ({ viewerId }) => {
   const [autoplayNext, setAutoplayNext] = useState<boolean>(
     STORE.get('autoplay_next') as boolean,
   );
-  const [watchDubbed, setWatchDubbed] = useState<boolean>(
-    STORE.get('dubbed') as boolean,
-  );
   const [selectedLanguage, setSelectedLanguage] = useState<string>(
     STORE.get('source_flag') as string,
   );
@@ -229,11 +208,6 @@ const Tab4: React.FC<{ viewerId: number | null }> = ({ viewerId }) => {
   const handleUpdateProgressChange = () => {
     STORE.set('update_progress', !updateProgress);
     setUpdateProgress(!updateProgress);
-  };
-
-  const handleWatchDubbedChange = () => {
-    STORE.set('dubbed', !watchDubbed);
-    setWatchDubbed(!watchDubbed);
   };
 
   const handleLanguageChange = (value: any) => {
@@ -309,18 +283,12 @@ const Tab4: React.FC<{ viewerId: number | null }> = ({ viewerId }) => {
         return (
           <div className="show">
             <SelectElement
-              label={t("Select the language in which you want to watch the episodes")}
+              label={t("Preferred language (each series can change it)")}
               value={selectedLanguage}
               options={LANGUAGE_OPTIONS}
               zIndex={5}
               onChange={handleLanguageChange}
               width={180}
-            />
-
-            <CheckboxElement
-              label={t("Watch dubbed")}
-              checked={watchDubbed}
-              onChange={handleWatchDubbedChange}
             />
 
             <CheckboxElement

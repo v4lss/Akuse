@@ -1,4 +1,4 @@
-//! Titles of the animes that exist in Español Latino (the "Latino" tag on
+//! Titles of the anime dubbed in Latin American Spanish (the "Latino" tag on
 //! anime cards): every page of LatAnime's "latino" category and HenaoJara's
 //! "latino" search, 6 pages at a time, until a page comes back empty.
 //! Returns the raw titles; the interface normalizes them as it does with
@@ -80,7 +80,7 @@ async fn henaojara_base(client: &reqwest::Client) -> String {
 }
 
 #[tauri::command]
-pub async fn latino_catalog(client: State<'_, reqwest::Client>) -> Result<Catalog, String> {
+pub async fn spanish_dub_catalog(client: State<'_, reqwest::Client>) -> Result<Catalog, String> {
     let client = client.inner().clone();
     // both sites at the same time
     let henaojara = tauri::async_runtime::spawn({

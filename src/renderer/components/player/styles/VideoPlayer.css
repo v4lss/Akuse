@@ -37,6 +37,30 @@
   transition: 0.3s;
 }
 
+/* the player opens as a window over the dimmed app; the expand
+   button (or double click) takes it to fullscreen */
+.player-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 899;
+  background: rgba(0, 0, 0, 0.8);
+}
+
+.container:not(.fullscreen) {
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(88vw, calc(82vh * 16 / 9));
+  height: auto;
+  border-radius: var(--border-radius);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .container {
+    transition: none;
+  }
+}
+
 .container.fullscreen {
   max-width: 100%;
   width: 100%;

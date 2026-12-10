@@ -7,7 +7,7 @@ const defaultValues = {
   update_progress: true,
   autoplay_next: true,
   dubbed: false,
-  source_flag: 'YUKI',
+  source_flag: 'LATINO',
   subtitle_language: 'English',
   intro_skip_time: 85,
   key_press_skip: 5,
@@ -27,9 +27,13 @@ export const setDefaultStoreVariables = () => {
     STORE.set(key, value);
   }
 
-  // "AnimeAV1 (Latino)" became "Latino" (AnimeAV1 + LatAnime)
-  if (STORE.get('source_flag') === 'ANIMEAV1_LATINO')
-    STORE.set('source_flag', 'LATINO');
+  // only two languages remain: Latin Spanish dub and Spanish subtitles
+  // (the English and Italian sources were removed)
+  const source = STORE.get('source_flag') as string;
+  if (source === 'HENTAILA') STORE.set('source_flag', 'ANIMEAV1_SUB');
+  else if (source !== 'ANIMEAV1_SUB') STORE.set('source_flag', 'LATINO');
+  // replaced by the audio chosen per series ('series_audio')
+  if (STORE.has('fallback_source')) STORE.delete('fallback_source');
 
   // "Latino" gained new sources (HenaoJara): forget its remembered
   // matches once, so every anime is searched again in all of them
@@ -44,47 +48,10 @@ export const setDefaultStoreVariables = () => {
 };
 
 export const getSourceFlag = async (): Promise<Provider | null> => {
-  switch (STORE.get('source_flag')) {
-    case 'HIANIME': {
-      return 'HIANIME';
-    }
-    case 'GOGOANIME': {
-      return 'GOGOANIME';
-    }
-    case 'YUKI': {
-      return 'YUKI';
-    }
-    case 'MAZE': {
-      return 'MAZE';
-    }
-    case 'PAHE': {
-      return 'PAHE';
-    }
-    case 'ANIMEPARADISE': {
-      return 'ANIMEPARADISE';
-    }
-    case 'ANIMEHEAVEN': {
-      return 'ANIMEHEAVEN';
-    }
-    case 'ANIMEUNITY': {
-      return 'ANIMEUNITY';
-    }
-    case 'LATINO': {
-      return 'LATINO';
-    }
-    case 'ANIMEAV1_SUB': {
-      return 'ANIMEAV1_SUB';
-    }
-    case 'HENTAILA': {
-      return 'HENTAILA';
-    }
-    case 'LATINOHENTAI': {
-      return 'LATINOHENTAI';
-    }
-    default: {
-      return null;
-    }
-  }
+  const source = STORE.get('source_flag') as Provider;
+  return ['LATINO', 'ANIMEAV1_SUB', 'HENTAILA', 'LATINOHENTAI'].includes(source)
+    ? source
+    : null;
 };
 
 export const getProviderSearchMatch = (

@@ -34,7 +34,7 @@ pub fn run() {
             settings::store_set,
             settings::store_delete,
             settings::store_clear,
-            scraping::latino_catalog::latino_catalog,
+            scraping::spanish_dub_catalog::spanish_dub_catalog,
             discord::set_presence,
             http::http_request,
             proxy::proxy_base,

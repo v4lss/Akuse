@@ -169,6 +169,13 @@ const VideoPlayer: React.FC<{
   const [showCursor, setShowCursor] = useState<boolean>(false);
   const [playing, setPlaying] = useState<boolean>(true);
   const [fullscreen, setFullscreen] = useState<boolean>(false);
+
+  // Esc also leaves fullscreen: keep the state in step with the window
+  useEffect(() => {
+    const sync = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
   const [isSettingsShowed, setIsSettingsShowed] = useState<boolean>(false);
   const [showNextEpisodeButton, setShowNextEpisodeButton] =
     useState<boolean>(true);
@@ -381,12 +388,12 @@ const VideoPlayer: React.FC<{
       setEpisodeNumber(animeEpisodeNumber);
       setEpisodeTitle(
         episodeList
-          ? (episodeList[animeEpisodeNumber].title?.en ??
+          ? (episodeList[animeEpisodeNumber]?.title?.en ??
               t('Episode {n}', { n: animeEpisodeNumber }))
           : t('Episode {n}', { n: animeEpisodeNumber }),
       );
       setEpisodeDescription(
-        episodeList ? (episodeList[animeEpisodeNumber].summary ?? '') : '',
+        episodeList ? (episodeList[animeEpisodeNumber]?.summary ?? '') : '',
       );
 
       setShowNextEpisodeButton(canNextEpisode(animeEpisodeNumber));
@@ -826,16 +833,10 @@ const VideoPlayer: React.FC<{
     }
   };
 
+  // the 'fullscreenchange' listener updates the state once it happens
   const toggleFullScreen = () => {
-    if (document.fullscreenElement) {
-      setFullscreen(false);
-      document.exitFullscreen();
-    } else {
-      if (document.documentElement.requestFullscreen) {
-        setFullscreen(true);
-        document.documentElement.requestFullscreen();
-      }
-    }
+    if (document.fullscreenElement) document.exitFullscreen().catch(console.error);
+    else document.documentElement.requestFullscreen().catch(console.error);
   };
 
   const togglePiP = async () => {
@@ -911,12 +912,12 @@ const VideoPlayer: React.FC<{
       getSkipEvents(episodeToPlay, video);
       setEpisodeTitle(
         episodes
-          ? (episodes[episodeToPlay].title?.en ??
+          ? (episodes[episodeToPlay]?.title?.en ??
             t('Episode {n}', { n: episodeToPlay }))
           : t('Episode {n}', { n: episodeToPlay }),
       );
       setEpisodeDescription(
-        episodes ? (episodes[episodeToPlay].summary ?? '') : '',
+        episodes ? (episodes[episodeToPlay]?.summary ?? '') : '',
       );
       // loadSource(value.url, value.isM3U8 ?? false);
       setShowNextEpisodeButton(canNextEpisode(episodeToPlay));
@@ -987,8 +988,9 @@ const VideoPlayer: React.FC<{
   return ReactDOM.createPortal(
     show && (
       <>
+        <div className="player-backdrop" />
         <div
-          className={`container ${showControls ? 'show-controls' : ''} ${showPauseInfo ? 'show-pause-info' : ''}`}
+          className={`container ${fullscreen ? 'fullscreen' : ''} ${showControls ? 'show-controls' : ''} ${showPauseInfo ? 'show-pause-info' : ''}`}
           onMouseMove={handleMouseMove}
           ref={containerRef}
         >

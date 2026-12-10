@@ -1,80 +1,32 @@
-import 'dotenv/config';
-
-import Store from 'electron-store';
 
 import { ListAnimeData } from '../../types/anilistAPITypes';
 import { animeCustomTitles } from '../animeCustomTitles';
 import { getParsedAnimeTitles } from '../utils';
-import AnimeHeavenAPI from './animeheaven';
-import AnimeUnityApi from './animeunity';
-import GogoanimeApi from './gogoanime';
-import HiAnimeAPI from './hianime';
-import AniPlayAPI from './aniplay';
-import axios from 'axios';
-import AnimeParadiseAPI from './animeparadise';
 import AnimeAV1API from './animeav1';
 import LatinoAPI from './latino';
 import HentaiLAAPI from './hentaila';
 import LatinoHentaiAPI from './latinohentai';
 import { getActiveSource } from '../sourceOverride';
 
-const STORE = new Store();
+/**
+ * Sources (all in Spanish):
+ *  - LATINO        Latin Spanish dub (AnimeAV1 DUB + LatAnime + HenaoJara)
+ *  - ANIMEAV1_SUB  Spanish subtitles
+ *  - LATINOHENTAI / HENTAILA  the same two for adult (+18) anime
+ */
+
 
 export const searchInProvider = async (query: string) => {
-  const lang = getActiveSource();
-  const dubbed = (await STORE.get('dubbed')) as boolean;
-
-  switch (lang) {
-    case 'HIANIME': {
-      const api = new HiAnimeAPI();
-      return await api.searchInProvider(query, dubbed);
-    }
-    case 'GOGOANIME': {
-      const api = new GogoanimeApi();
-      return await api.searchInProvider(query, dubbed);
-    }
-    case 'YUKI': {
-      const api = new AniPlayAPI();
-      return await api.searchInProvider(query, dubbed);
-    }
-    case 'MAZE': {
-      const api = new AniPlayAPI();
-      return await api.searchInProvider(query, dubbed);
-    }
-    case 'PAHE': {
-      const api = new AniPlayAPI();
-      return await api.searchInProvider(query, dubbed);
-    }
-    case 'ANIMEPARADISE': {
-      const api = new AnimeParadiseAPI();
-      return await api.searchInProvider(query, dubbed);
-    }
-    case 'ANIMEHEAVEN': {
-      const api = new AnimeHeavenAPI();
-      return await api.searchInProvider(query, dubbed);
-    }
-    case 'ANIMEUNITY': {
-      const api = new AnimeUnityApi();
-      return await api.searchInProvider(query, dubbed);
-    }
-    case 'LATINO': {
-      const api = new LatinoAPI();
-      return await api.searchInProvider(query);
-    }
-    case 'ANIMEAV1_SUB': {
-      const api = new AnimeAV1API();
-      return await api.searchInProvider(query);
-    }
-    case 'HENTAILA': {
-      const api = new HentaiLAAPI();
-      return await api.searchInProvider(query);
-    }
-    case 'LATINOHENTAI': {
-      const api = new LatinoHentaiAPI();
-      return await api.searchInProvider(query);
-    }
+  switch (getActiveSource()) {
+    case 'LATINO':
+      return new LatinoAPI().searchInProvider(query);
+    case 'ANIMEAV1_SUB':
+      return new AnimeAV1API().searchInProvider(query);
+    case 'HENTAILA':
+      return new HentaiLAAPI().searchInProvider(query);
+    case 'LATINOHENTAI':
+      return new LatinoHentaiAPI().searchInProvider(query);
   }
-
   return null;
 };
 
@@ -83,230 +35,52 @@ export const searchAutomaticMatchInProvider = async (
   episode: number,
   source: string = getActiveSource(),
 ) => {
-  const lang = source;
-  const dubbed = (await STORE.get('dubbed')) as boolean;
-
-  // build custom titles
   const customTitle =
-    animeCustomTitles[lang] &&
-    animeCustomTitles[lang][listAnimeData.media?.id!];
+    animeCustomTitles[source] &&
+    animeCustomTitles[source][listAnimeData.media?.id!];
   const animeTitles = getParsedAnimeTitles(listAnimeData.media);
   if (customTitle) animeTitles.unshift(customTitle.title);
+  const index = customTitle ? customTitle.index : 0;
+  const year = listAnimeData.media.startDate?.year ?? 0;
 
-  console.log(lang + ' ' + dubbed + ' ' + customTitle?.title);
-
-  switch (lang) {
-    case 'HIANIME': {
-      const api = new HiAnimeAPI();
-      return await api.searchMatchInProvider(
+  switch (source) {
+    case 'LATINO':
+      return new LatinoAPI().searchMatchInProvider(
         animeTitles,
-        customTitle ? customTitle.index : 0,
-        dubbed,
-        listAnimeData.media.startDate?.year ?? 0,
-      );
-    }
-    case 'GOGOANIME': {
-      const api = new GogoanimeApi();
-      return await api.searchMatchInProvider(
-        animeTitles,
-        customTitle ? customTitle.index : 0,
-        dubbed,
-        listAnimeData.media.startDate?.year ?? 0,
-      );
-    }
-    case 'ANIMEPARADISE': {
-      const api = new AnimeParadiseAPI();
-      return await api.searchMatchInProvider(
-        animeTitles,
-        customTitle ? customTitle.index : 0,
-        dubbed,
-        listAnimeData.media.startDate?.year ?? 0,
-      );
-    }
-    case 'ANIMEHEAVEN': {
-      const api = new AnimeHeavenAPI();
-      return await api.searchMatchInProvider(
-        animeTitles,
-        customTitle ? customTitle.index : 0,
-        dubbed,
-        listAnimeData.media.startDate?.year ?? 0,
-      );
-    }
-    case 'YUKI': {
-      const api = new AniPlayAPI();
-      return await api.searchMatchInProvider(
-        animeTitles,
-        customTitle ? customTitle.index : 0,
-        dubbed,
-        listAnimeData.media.startDate?.year ?? 0,
-      );
-    }
-    case 'MAZE': {
-      const api = new AniPlayAPI();
-      return await api.searchMatchInProvider(
-        animeTitles,
-        customTitle ? customTitle.index : 0,
-        dubbed,
-        listAnimeData.media.startDate?.year ?? 0,
-      );
-    }
-    case 'PAHE': {
-      const api = new AniPlayAPI();
-      return await api.searchMatchInProvider(
-        animeTitles,
-        customTitle ? customTitle.index : 0,
-        dubbed,
-        listAnimeData.media.startDate?.year ?? 0,
-      );
-    }
-    case 'ANIMEUNITY': {
-      const api = new AnimeUnityApi();
-      return await api.searchMatchInProvider(
-        animeTitles,
-        customTitle ? customTitle.index : 0,
-        dubbed,
-        listAnimeData.media.startDate?.year ?? 0,
-      );
-    }
-    case 'LATINO': {
-      const api = new LatinoAPI();
-      return await api.searchMatchInProvider(
-        animeTitles,
-        customTitle ? customTitle.index : 0,
-        listAnimeData.media.startDate?.year ?? 0,
+        index,
+        year,
         listAnimeData.media.idMal,
         listAnimeData.media.format === 'MOVIE',
       );
-    }
-    case 'ANIMEAV1_SUB': {
-      const api = new AnimeAV1API();
-      return await api.searchMatchInProvider(
+    case 'ANIMEAV1_SUB':
+      return new AnimeAV1API().searchMatchInProvider(
         animeTitles,
-        customTitle ? customTitle.index : 0,
-        listAnimeData.media.startDate?.year ?? 0,
+        index,
+        year,
         listAnimeData.media.idMal,
       );
-    }
-    case 'HENTAILA': {
-      const api = new HentaiLAAPI();
-      return await api.searchMatchInProvider(animeTitles);
-    }
-    case 'LATINOHENTAI': {
-      const api = new LatinoHentaiAPI();
-      return await api.searchMatchInProvider(animeTitles);
-    }
+    case 'HENTAILA':
+      return new HentaiLAAPI().searchMatchInProvider(animeTitles);
+    case 'LATINOHENTAI':
+      return new LatinoHentaiAPI().searchMatchInProvider(animeTitles);
   }
-
   return null;
 };
 
 export const getSourceFromProvider = async (
   providerAnimeId: string,
   episode: number,
-  sourceFlag: string = getActiveSource(),
+  source: string = getActiveSource(),
 ) => {
-  const lang = sourceFlag;
-  const dubbed = (await STORE.get('dubbed')) as boolean;
-
-  switch (lang) {
-    case 'HIANIME': {
-      const api = new HiAnimeAPI();
-      const source = await api.getEpisodeSource(
-        providerAnimeId,
-        episode,
-        dubbed,
-      );
-
-      return source;
-    }
-    case 'GOGOANIME': {
-      const api = new GogoanimeApi();
-      const source = await api.getEpisodeSource(providerAnimeId, episode);
-
-      return source;
-    }
-    case 'ANIMEPARADISE': {
-      const api = new AnimeParadiseAPI();
-      const source = await api.getEpisodeSource(providerAnimeId, episode);
-
-      return source;
-    }
-    case 'ANIMEHEAVEN': {
-      const api = new AnimeHeavenAPI();
-      const source = await api.getEpisodeSource(providerAnimeId, episode);
-
-      return source;
-    }
-    case 'YUKI': {
-      const api = new AniPlayAPI();
-      const source = await api.getEpisodeSource(
-        providerAnimeId,
-        episode,
-        'yuki',
-        dubbed,
-      );
-
-      return source;
-    }
-    case 'MAZE': {
-      const api = new AniPlayAPI();
-      const source = await api.getEpisodeSource(
-        providerAnimeId,
-        episode,
-        'maze',
-        dubbed,
-      );
-
-      return source;
-    }
-    case 'PAHE': {
-      const api = new AniPlayAPI();
-      const source = await api.getEpisodeSource(
-        providerAnimeId,
-        episode,
-        'pahe',
-        dubbed,
-      );
-
-      return source;
-    }
-    case 'ANIMEUNITY': {
-      const api = new AnimeUnityApi();
-      const source = await api.getEpisodeSource(providerAnimeId, episode);
-
-      return source;
-    }
-    case 'LATINO': {
-      const api = new LatinoAPI();
-      return await api.getEpisodeSource(providerAnimeId, episode);
-    }
-    case 'ANIMEAV1_SUB': {
-      const api = new AnimeAV1API();
-      return await api.getEpisodeSource(providerAnimeId, episode, 'SUB');
-    }
-    case 'HENTAILA': {
-      const api = new HentaiLAAPI();
-      return await api.getEpisodeSource(providerAnimeId, episode);
-    }
-    case 'LATINOHENTAI': {
-      const api = new LatinoHentaiAPI();
-      return await api.getEpisodeSource(providerAnimeId, episode);
-    }
+  switch (source) {
+    case 'LATINO':
+      return new LatinoAPI().getEpisodeSource(providerAnimeId, episode);
+    case 'ANIMEAV1_SUB':
+      return new AnimeAV1API().getEpisodeSource(providerAnimeId, episode, 'SUB');
+    case 'HENTAILA':
+      return new HentaiLAAPI().getEpisodeSource(providerAnimeId, episode);
+    case 'LATINOHENTAI':
+      return new LatinoHentaiAPI().getEpisodeSource(providerAnimeId, episode);
   }
-
   return null;
-};
-
-export const apiRequest = async (url: string) => {
-  try {
-    const response = await axios.get(url, {
-      headers: {
-        'x-api-key': process.env.SOFAMAXXING_API_KEY,
-      },
-    });
-    return response.data;
-  } catch (error) {
-    console.error('API request failed:', error);
-    throw error;
-  }
 };

@@ -26,25 +26,41 @@ const withTimeout = <T,>(promise: Promise<T>, fallback: T) =>
     ),
   ]);
 
+/** remembered match of the anime in `provider`, or a new automatic search */
+export const findMatch = async (
+  listAnimeData: ListAnimeData,
+  provider: string,
+): Promise<any | null> => {
+  const anilistId = listAnimeData.media.id!;
+  const dubbed = STORE.get('dubbed') as boolean;
+  let match = getProviderSearchMatch(anilistId, provider as any, dubbed);
+  if (!match) {
+    // the source is passed explicitly: searches never touch the active one
+    match = await searchAutomaticMatchInProvider(listAnimeData, 1, provider);
+    if (match) setProviderSearchMatch(anilistId, provider as any, dubbed, match);
+  }
+  return match ?? null;
+};
+
+/** first source of `sources` where the anime is found */
+export const findFirstMatch = async (
+  listAnimeData: ListAnimeData,
+  sources: string[],
+): Promise<{ source: string; match: any } | null> => {
+  for (const source of sources) {
+    const match = await findMatch(listAnimeData, source).catch(() => null);
+    if (match) return { source, match };
+  }
+  return null;
+};
+
 const check = async (
   listAnimeData: ListAnimeData,
   provider: string,
 ): Promise<boolean> => {
-  const anilistId = listAnimeData.media.id!;
-  const dubbed = STORE.get('dubbed') as boolean;
-
   try {
-    let match = getProviderSearchMatch(anilistId, provider as any, dubbed);
-
-    if (!match) {
-      // the source is passed explicitly: checks never touch the active one
-      match = await searchAutomaticMatchInProvider(listAnimeData, 1, provider);
-      if (!match) return false;
-      setProviderSearchMatch(anilistId, provider as any, dubbed, match);
-    }
-
-    const source = await getSourceFromProvider(match.id, 1, provider);
-    return !!source;
+    const match = await findMatch(listAnimeData, provider);
+    return !!match && !!(await getSourceFromProvider(match.id, 1, provider));
   } catch (error) {
     console.log(error);
     return false;
@@ -65,18 +81,4 @@ export const checkAvailability = (
   if (!cache.has(key))
     cache.set(key, withTimeout(check(listAnimeData, provider), false));
   return cache.get(key)!;
-};
-
-export const checkLatinoAvailability = (listAnimeData: ListAnimeData) =>
-  checkAvailability(listAnimeData, LATINO);
-
-/** first source of `candidates` that has the anime, or null */
-export const findAvailableSource = async (
-  listAnimeData: ListAnimeData,
-  candidates: string[],
-): Promise<string | null> => {
-  for (const provider of candidates) {
-    if (await checkAvailability(listAnimeData, provider)) return provider;
-  }
-  return null;
 };

@@ -14,5 +14,5 @@
     "allowJs": true,
     "outDir": ".erb/dll"
   },
-  "exclude": ["test", "release/build", "release/app/dist", ".erb/dll", "vendor"]
+  "exclude": ["test", "release/build", "release/app/dist", "release/tauri-dist", "src-tauri", ".erb/dll", "vendor"]
 }

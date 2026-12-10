@@ -12,21 +12,14 @@ import {
   searchInProvider as searchInProviderApi,
 } from '../../../modules/providers/api';
 import { ListAnimeData } from '../../../types/anilistAPITypes';
-import {
-  getActiveSource,
-  getSourceOverride,
-  setFallbackSource,
-  setSourceOverride,
-} from '../../../modules/sourceOverride';
-import { LANGUAGE_OPTIONS, Provider, SelectElement } from '../../tabs/Tab4';
+import { getActiveSource } from '../../../modules/sourceOverride';
+import { Provider } from '../../tabs/Tab4';
 import { ModalPage, ModalPageShadow, ModalPageSizeableContent } from './Modal';
 import {
   getProviderSearchMatch,
   setProviderSearchMatch,
 } from '../../../modules/storeVariables';
-import Select from '../Select';
 import { t } from '../../../modules/i18n';
-import { onSourceChanged } from '../../../modules/latinoCatalog';
 
 const modalsRoot = document.getElementById('modals-root');
 const STORE = new Store();
@@ -47,21 +40,6 @@ const AutomaticProviderSearchModal: React.FC<{
   const [results, setResults] = useState<any[]>([]);
   const [selectedTitle, setSelectedTitle] = useState('');
   const [feedbackText, setFeedbackText] = useState('');
-  const [selectedLanguage, setSelectedLanguage] = useState<string>(provider);
-
-  const handleLanguageChange = (value: any) => {
-    // an anime without Latin Spanish only changes its own language
-    if (getSourceOverride()) {
-      setSourceOverride(value);
-      setFallbackSource(value);
-    } else {
-      STORE.set('source_flag', value);
-      onSourceChanged();
-    }
-    setSelectedLanguage(value);
-    setResults([]);
-    startAutomaticMatch(value);
-  };
 
   const handlePlayClick = (providerResult: any) => {
     rememberChoice(providerResult);
@@ -141,7 +119,6 @@ const AutomaticProviderSearchModal: React.FC<{
   // modal is opened
   useEffect(() => {
     if (show) {
-      setSelectedLanguage(getActiveSource());
       startAutomaticMatch();
     }
   }, [show]);
@@ -184,27 +161,10 @@ const AutomaticProviderSearchModal: React.FC<{
               </button>
             </div>
 
-            <Select
-              zIndex={1000}
-              options={LANGUAGE_OPTIONS}
-              selectedValue={selectedLanguage}
-              onChange={handleLanguageChange}
-              width={180}
-            />
-
             {results.length === 0 && !loading && (
               <span style={{ marginTop: 20 }}>{feedbackText}</span>
             )}
 
-            {/* {results.length !== 0 ? (
-              <span>
-                {`Results from ${
-                  LANGUAGE_OPTIONS.find((l) => l.value == provider)?.label
-                }`}
-              </span>
-            ) : (
-              <span>No matching results. Please try searching again.</span>
-            )} */}
 
             {loading ? (
               <div

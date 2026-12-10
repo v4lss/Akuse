@@ -9,7 +9,11 @@ import toast, { Toaster } from 'react-hot-toast';
 import Skeleton from 'react-loading-skeleton';
 
 import { EPISODES_INFO_URL } from '../../constants/utils';
+import Store from 'electron-store';
+
 import { getSourceFromProvider } from '../../modules/providers/api';
+import { findFirstMatch } from '../../modules/latinoAvailability';
+import { Audio, getSavedAudio, sourceFor } from '../../modules/sourceOverride';
 import {
   capitalizeFirstLetter,
   getAvailableEpisodes,
@@ -31,6 +35,8 @@ interface SlideProps {
   index: number;
   isVisible: boolean;
 }
+
+const STORE = new Store();
 
 const Slide: React.FC<SlideProps> = ({ listAnimeData, index, isVisible }) => {
   const style = getComputedStyle(document.body);
@@ -104,16 +110,35 @@ const Slide: React.FC<SlideProps> = ({ listAnimeData, index, isVisible }) => {
       .catch(() => {});
   };
 
+  // play episode 1 right away: Latin Spanish dub when the series has it,
+  // otherwise Spanish subtitles (the search window only if neither finds it)
   const searchMatch = async () => {
+    const adult = !!listAnimeData.media.isAdult;
+    const order: Audio[] = getSavedAudio(listAnimeData.media.id!) === 'SUB'
+      || STORE.get('source_flag') === 'ANIMEAV1_SUB'
+      ? ['SUB', 'LATINO']
+      : ['LATINO', 'SUB'];
+    setShowPlayer(true);
+    setLoading(true);
+    const found = await findFirstMatch(
+      listAnimeData,
+      order.map((audio) => sourceFor(audio, adult)),
+    );
+    if (found) {
+      playEpisode(found.match.id, found.source);
+      return;
+    }
+    setLoading(false);
+    setShowPlayer(false);
     setShowAutomaticProviderSerchModal(true);
   };
 
-  const playEpisode = async (providerAnimeId: string) => {
+  const playEpisode = async (providerAnimeId: string, source?: string) => {
     setShowPlayer(true);
     setLoading(true);
 
     await fetchEpisodesInfo();
-    await getSourceFromProvider(providerAnimeId, 1).then(
+    await getSourceFromProvider(providerAnimeId, 1, source).then(
       (video) => {
         if (!video) {
           setLoading(false);

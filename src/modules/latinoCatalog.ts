@@ -74,7 +74,7 @@ const crawlCatalog = async (): Promise<string[]> => {
   const { latanime, henaojara } = await invoke<{
     latanime: string[];
     henaojara: string[];
-  }>('latino_catalog');
+  }>('spanish_dub_catalog');
   return [
     ...new Set([...latanime.map(normalizeTitle), ...henaojara.map(comparable)]),
   ].filter(Boolean);
@@ -164,4 +164,14 @@ export const isLatino = (media?: Media): boolean => {
       getTitles(media).some((title) => titles!.has(normalizeTitle(title))),
     );
   return resultCache.get(media.id)!;
+};
+
+/**
+ * instant answer for the anime page: true / false from a past check or the
+ * catalog, null while the catalog is not loaded yet
+ */
+export const knownLatino = (media: Media): boolean | null => {
+  if (media.id! in confirmed) return confirmed[media.id!];
+  if (!titles) return null;
+  return getTitles(media).some((title) => titles!.has(normalizeTitle(title)));
 };

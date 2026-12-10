@@ -132,6 +132,13 @@ const ES: Record<string, string> = {
   'Episode {n} is not available in Latin Spanish on AnimeAV1 or LatAnime. Try "AnimeAV1 (Sub Español)".':
     'El episodio {n} no está en latino en AnimeAV1 ni en LatAnime. Prueba con "AnimeAV1 (Sub Español)".',
   'Language:': 'Idioma:',
+  Audio: 'Audio',
+  'Latin Spanish dub': 'Doblaje latino',
+  'Spanish subtitles': 'Sub español',
+  'Episode {n} is not dubbed in Latin Spanish: playing it subtitled.':
+    'El episodio {n} no tiene doblaje latino: se reproduce subtitulado.',
+  'Preferred language (each series can change it)':
+    'Idioma preferido (cada serie se puede cambiar)',
   // Discord status
   '🌸 Watch anime without ads.': '🌸 Mira anime sin anuncios.',
   'Download akuse': 'Descargar akuse',
@@ -155,10 +162,6 @@ const ES: Record<string, string> = {
   'Entering the flow state with Rin.': 'Entrando en el flow con Rin.',
   'Planning the perfect move with L.': 'Planeando la jugada perfecta con L.',
   'Collecting cards in Greed Island.': 'Coleccionando cartas en Greed Island.',
-  'No Latin Spanish version. Watch in:': 'No hay versión latina. Ver en:',
-  'Episode {n} is not in Latin Spanish: playing it in {source}.':
-    'El episodio {n} no está en latino: se reproduce en {source}.',
-  'Checking Latin Spanish...': 'Buscando idioma disponible...',
   'Episode {n} was not found in this source.':
     'No se encontró el episodio {n} en esta fuente.',
   'Select source': 'Elegir fuente',
@@ -244,9 +247,6 @@ const ES: Record<string, string> = {
   'Light mode (disables some data fetching, which can help avoid issues for slow connections).':
     'Modo ligero (carga menos datos, útil con conexiones lentas).',
   'Show 18+ content': 'Mostrar contenido +18',
-  'Select the language in which you want to watch the episodes':
-    'Elige la fuente e idioma en el que quieres ver los episodios',
-  'Watch dubbed': 'Ver doblado',
   'Autoplay next episode': 'Reproducir automáticamente el siguiente episodio',
   'Select the duration of the default intro skip (in seconds)':
     'Duración del salto de intro por defecto (en segundos)',
