@@ -15,6 +15,7 @@ import { ListAnimeData } from '../../../types/anilistAPITypes';
 import { EpisodeInfo } from '../../../types/types';
 import VideoEpisodesChange from './VideoEpisodesChange';
 import VideoSettings from './VideoSettings';
+import { t } from '../../../modules/i18n';
 
 interface TopControlsProps {
   videoRef: React.RefObject<HTMLVideoElement>;
@@ -83,7 +84,7 @@ const TopControls: React.FC<TopControlsProps> = ({
           <span className="back">
             <FontAwesomeIcon className="i" icon={faAngleLeft} />
             <span className="episode">
-              {`Ep. ${episodeNumber} - ${episodeTitle}`}
+              {`${t('Ep. {n}', { n: episodeNumber })} - ${episodeTitle}`}
             </span>
           </span>
         </div>
@@ -124,7 +125,7 @@ const TopControls: React.FC<TopControlsProps> = ({
         <button className="b-player" onClick={onPiPToggle}>
           <div className="tooltip">
             <FontAwesomeIcon className="i" icon={faUpRightFromSquare} />
-            <span className="tooltip-text">Picture-in-Picture</span>
+            <span className="tooltip-text">{t('Picture-in-Picture')}</span>
           </div>
         </button>
         <button className="b-player fullscreen" onClick={onFullScreentoggle}>
@@ -135,7 +136,7 @@ const TopControls: React.FC<TopControlsProps> = ({
             />
             {
               <span className="tooltip-text">
-                {fullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen'}
+                {fullscreen ? t('Exit Fullscreen') : t('Enter Fullscreen')}
               </span>
             }
           </div>

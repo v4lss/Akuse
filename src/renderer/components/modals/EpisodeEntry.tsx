@@ -4,6 +4,7 @@ import { faCalendar } from '@fortawesome/free-regular-svg-icons';
 import { faPlay, faStopwatch } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Dots from 'react-activity/dist/Dots';
+import { useEffect, useState } from 'react';
 import Skeleton from 'react-loading-skeleton';
 
 interface EpisodeEntryProps {
@@ -11,6 +12,8 @@ interface EpisodeEntryProps {
   hasInfoLoaded: boolean;
   number: string;
   cover: string | null;
+  /** image used when `cover` is missing or fails to load */
+  fallbackCover?: string | null;
   title: string | null;
   description: string | null;
   releaseDate: string | null;
@@ -24,6 +27,7 @@ const EpisodeEntry: React.FC<EpisodeEntryProps> = ({
   hasInfoLoaded,
   number,
   cover,
+  fallbackCover = null,
   title,
   description,
   releaseDate,
@@ -32,11 +36,34 @@ const EpisodeEntry: React.FC<EpisodeEntryProps> = ({
   loading,
 }) => {
   progress = Math.ceil(progress ?? 0);
+  const [imageSrc, setImageSrc] = useState<string | null>(cover);
+  const [blurred, setBlurred] = useState<boolean>(
+    !!cover && cover === fallbackCover,
+  );
+
+  useEffect(() => {
+    setImageSrc(cover);
+    setBlurred(!!cover && cover === fallbackCover);
+  }, [cover, fallbackCover]);
+
+  const handleImageError = () => {
+    if (fallbackCover && imageSrc !== fallbackCover) {
+      setImageSrc(fallbackCover);
+      setBlurred(true);
+    } else setImageSrc(null);
+  };
   return (
     <div className="episode-entry" onClick={onPress}>
       {hasInfoLoaded ? (
         <div className="image show-opacity">
-          <img src={cover ?? ''} alt="episode cover" />
+          {imageSrc && (
+            <img
+              src={imageSrc}
+              alt=""
+              className={blurred ? 'from-cover' : ''}
+              onError={handleImageError}
+            />
+          )}
           <div
             style={{
               width: progress + "%"
@@ -59,22 +86,26 @@ const EpisodeEntry: React.FC<EpisodeEntryProps> = ({
         <div className="info">
           {hasInfoLoaded ? (
             <>
-              <span>
-                <FontAwesomeIcon
-                  className="i"
-                  icon={faCalendar}
-                  style={{ marginRight: 7 }}
-                />
-                {releaseDate}
-              </span>
-              <span>
-                <FontAwesomeIcon
-                  className="i"
-                  icon={faStopwatch}
-                  style={{ marginRight: 7 }}
-                />
-                {duration}
-              </span>
+              {releaseDate && (
+                <span>
+                  <FontAwesomeIcon
+                    className="i"
+                    icon={faCalendar}
+                    style={{ marginRight: 7 }}
+                  />
+                  {releaseDate}
+                </span>
+              )}
+              {duration && (
+                <span>
+                  <FontAwesomeIcon
+                    className="i"
+                    icon={faStopwatch}
+                    style={{ marginRight: 7 }}
+                  />
+                  {duration}
+                </span>
+              )}
             </>
           ) : (
             <span>

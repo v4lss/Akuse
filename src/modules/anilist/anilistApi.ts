@@ -231,6 +231,16 @@ const MEDIA_DATA: string = `
         ${RECOMMEND_DATA}
     `;
 
+/**
+ * MEDIA_DATA without relations and recommendations (the heavy part):
+ * enough for cards and the anime page, which fetches the rest on open.
+ * Used by the weekly schedule (5x smaller, much faster).
+ */
+export const LIGHT_MEDIA_DATA = MEDIA_DATA.slice(
+  0,
+  MEDIA_DATA.indexOf('relations {'),
+);
+
 const filterAdultMedia = (media?: Media) =>
   media && !media.isAdult;
 
@@ -559,6 +569,7 @@ export const getAiredAnime = async (
   timeOffset: number = 43200,
   airingAt: number = Date.now() / 1000,
   page: number = 1,
+  mediaFields: string = MEDIA_DATA,
 ) => {
   airingAt = Math.floor(airingAt);
   const airingAfter = Math.floor(airingAt - timeOffset);
@@ -574,7 +585,7 @@ export const getAiredAnime = async (
         timeUntilAiring,
         airingAt,
         media {
-          ${MEDIA_DATA}
+          ${mediaFields}
         }
       }
     }

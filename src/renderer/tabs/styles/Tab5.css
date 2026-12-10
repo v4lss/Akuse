@@ -1,0 +1,136 @@
+.schedule-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+  flex-wrap: wrap;
+}
+
+.schedule-nav {
+  border: none;
+  background: var(--color-2);
+  color: var(--font-1);
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.schedule-nav:hover {
+  background: var(--color-4);
+}
+
+.schedule-week {
+  font-weight: var(--font-weight);
+  color: var(--font-1);
+  min-width: 210px;
+  text-align: center;
+}
+
+.schedule-filter {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px 6px 16px;
+  border-radius: var(--border-radius);
+  background: var(--color-1);
+  color: var(--font-1);
+  font-weight: var(--font-weight);
+  user-select: none;
+}
+
+.schedule-filter > span {
+  cursor: pointer;
+}
+
+.schedule-days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.schedule-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 10px 6px;
+  border: 2px solid transparent;
+  border-radius: var(--border-radius);
+  background: var(--color-1);
+  color: var(--font-2);
+  cursor: pointer;
+  transition: var(--transition);
+  position: relative;
+}
+
+.schedule-day:hover {
+  background: var(--color-2);
+}
+
+.schedule-day .weekday {
+  font-weight: var(--font-weight);
+  color: var(--font-1);
+}
+
+.schedule-day .date {
+  font-size: 12px;
+  color: var(--font-3);
+}
+
+.schedule-day .count {
+  font-size: 11px;
+  margin-top: 4px;
+  padding: 1px 8px;
+  border-radius: 10px;
+  background: var(--color-3);
+}
+
+.schedule-day.today .date {
+  color: var(--color-success);
+  font-weight: var(--font-weight);
+}
+
+.schedule-day.active {
+  background: var(--color-3);
+  border-color: var(--font-3);
+}
+
+.schedule-loading,
+.schedule-empty {
+  display: flex;
+  justify-content: center;
+  margin-top: 40px;
+  color: var(--font-3);
+}
+
+.schedule-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.schedule-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-alert);
+  background: var(--color-1);
+  padding: 5px 8px;
+  border-radius: 8px;
+  width: fit-content;
+}
+
+.schedule-badge.aired {
+  color: var(--color-success);
+}
+
+.schedule-badge .episode {
+  color: var(--font-2);
+  padding-left: 6px;
+  border-left: 1px solid var(--color-4);
+}

@@ -1,128 +1,296 @@
-import { useEffect, useRef, useState } from "react";
-import Heading from "../components/Heading";
-import { ListAnimeData } from "../../types/anilistAPITypes";
-import { getAiredAnime } from "../../modules/anilist/anilistApi";
-import { airingDataToListAnimeData } from "../../modules/utils";
-import { Dots } from "react-activity";
-import AnimeEntry from "../components/AnimeEntry";
+import './styles/Tab5.css';
+
+import {
+  faChevronLeft,
+  faChevronRight,
+  faCircleCheck,
+  faClock,
+} from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import Store from 'electron-store';
+import { useEffect, useMemo, useState } from 'react';
+import { Dots } from 'react-activity';
+
+import {
+  getAiredAnime,
+  LIGHT_MEDIA_DATA,
+} from '../../modules/anilist/anilistApi';
+import { getLocale, t } from '../../modules/i18n';
+import { AiringSchedule } from '../../types/anilistGraphQLTypes';
+import { ListAnimeData } from '../../types/anilistAPITypes';
+import AnimeEntry from '../components/AnimeEntry';
+import Heading from '../components/Heading';
+
+const STORE = new Store();
+const DAY = 86400;
+const MAX_PAGES = 12;
+
+// weeks already loaded in this session (opening the tab again is instant)
+const weekCache = new Map<string, AiringSchedule[]>();
 
 interface Tab5Props {
   viewerId: number | null;
 }
 
+/** Monday 00:00 (local time) of the week `offset` weeks from now */
+const getWeekStart = (offset: number) => {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  const daysSinceMonday = (date.getDay() + 6) % 7;
+  date.setDate(date.getDate() - daysSinceMonday + offset * 7);
+  return date;
+};
+
+const sameDay = (a: Date, b: Date) =>
+  a.getFullYear() === b.getFullYear() &&
+  a.getMonth() === b.getMonth() &&
+  a.getDate() === b.getDate();
+
+const capitalize = (text: string) =>
+  text.charAt(0).toUpperCase() + text.slice(1);
+
 const Tab5: React.FC<Tab5Props> = ({ viewerId }) => {
-  const pageRef = useRef<number>(1);
+  const [weekOffset, setWeekOffset] = useState<number>(0);
+  const [selectedDay, setSelectedDay] = useState<number>(
+    (new Date().getDay() + 6) % 7,
+  );
+  const [schedules, setSchedules] = useState<AiringSchedule[] | null>(null);
+  const [error, setError] = useState<boolean>(false);
+  const [onlyMyList, setOnlyMyList] = useState<boolean>(false);
 
-  // anime constants
-  // const [weekAnime, setWeekAnime] = useState<Option[]>();
-  const [airedAnime, setAiredAnime] = useState<ListAnimeData[]>([]);
-
-  // search constants
-  const [lastUpdate, setLastUpdate] = useState<number>(0);
-  const [searchTime, setSearchTime] = useState<number>(Date.now() / 1000);
-  const [hasPopulated, setHasPopulated] = useState<boolean>(false);
-
-  // time constants
-  const timeOffset = 86400;
+  const logged = STORE.get('logged') as boolean;
+  const weekStart = useMemo(() => getWeekStart(weekOffset), [weekOffset]);
 
   useEffect(() => {
-    const current = Date.now() / 1000;
+    let cancelled = false;
 
-    if(!hasPopulated)
-      populateAiredAnime(true);
+    const fetchWeek = async () => {
+      setSchedules(null);
+      setError(false);
 
-    if(current - lastUpdate < 5) return;
+      const start = Math.floor(weekStart.getTime() / 1000);
+      const end = start + 7 * DAY;
+      const all: AiringSchedule[] = [];
 
-    setLastUpdate(current);
-    fetchData();
-  }, [lastUpdate, hasPopulated]);
+      const cacheKey = `${start}-${viewerId}`;
+      const cached = weekCache.get(cacheKey);
+      if (cached) {
+        setSchedules(cached);
+        return;
+      }
 
-  const populateAiredAnime = async (addOn: boolean = false) => {
-    setHasPopulated(true);
+      const fetchPage = (page: number) =>
+        getAiredAnime(viewerId, 50, 7 * DAY, end, page, LIGHT_MEDIA_DATA);
 
-    const airingData = await getAiredAnime(viewerId, 100, timeOffset, searchTime, pageRef.current);
+      try {
+        // a week usually fits in 3 pages: ask for them at the same time
+        const firstPages = await Promise.all(
+          [1, 2, 3].map((page) => fetchPage(page)),
+        );
+        firstPages.forEach((data) => all.push(...data.airingSchedules));
 
-    if(airingData.pageInfo.hasNextPage)
-      ++pageRef.current;
-    else {
-      pageRef.current = 1;
-      setSearchTime(searchTime - timeOffset);
-    }
+        let hasNextPage = firstPages[2].pageInfo.hasNextPage;
+        for (let page = 4; hasNextPage && page <= MAX_PAGES; page++) {
+          const data = await fetchPage(page);
+          all.push(...data.airingSchedules);
+          hasNextPage = data.pageInfo.hasNextPage;
+        }
+      } catch (err) {
+        console.log(err);
+        if (!cancelled) setError(true);
+        return;
+      }
 
-    var listAnimeData = airingDataToListAnimeData(airingData.airingSchedules);
+      if (cancelled) return;
 
-    if(!addOn)
-      setAiredAnime(airedAnime.concat(listAnimeData));
-    else
-      setAiredAnime(listAnimeData.concat(airedAnime));
+      // keep one entry per anime and episode, ordered by airing time
+      const unique = new Map<string, AiringSchedule>();
+      for (const schedule of all) {
+        if (!schedule.media || schedule.airingAt < start) continue;
+        unique.set(`${schedule.media.id}-${schedule.episode}`, schedule);
+      }
+      const sorted = [...unique.values()].sort(
+        (a, b) => a.airingAt - b.airingAt,
+      );
+      weekCache.set(cacheKey, sorted);
+      setSchedules(sorted);
+    };
+
+    fetchWeek();
+    return () => {
+      cancelled = true;
+    };
+  }, [weekStart, viewerId]);
+
+  const days = useMemo(
+    () =>
+      [...Array(7)].map((_, index) => {
+        const date = new Date(weekStart);
+        date.setDate(weekStart.getDate() + index);
+        return date;
+      }),
+    [weekStart],
+  );
+
+  const daySchedules = useMemo(() => {
+    if (!schedules) return null;
+    const day = days[selectedDay];
+    return schedules.filter(
+      (schedule) =>
+        sameDay(new Date(schedule.airingAt * 1000), day) &&
+        (!onlyMyList || schedule.media?.mediaListEntry),
+    );
+  }, [schedules, days, selectedDay, onlyMyList]);
+
+  const countForDay = (day: Date) =>
+    schedules?.filter(
+      (schedule) =>
+        sameDay(new Date(schedule.airingAt * 1000), day) &&
+        (!onlyMyList || schedule.media?.mediaListEntry),
+    ).length ?? 0;
+
+  const locale = getLocale();
+  const now = Date.now() / 1000;
+  const today = new Date();
+
+  const formatTime = (timestamp: number) =>
+    new Date(timestamp * 1000).toLocaleTimeString(locale, {
+      hour: '2-digit',
+      minute: '2-digit',
+    });
+
+  const changeWeek = (offset: number) => {
+    setWeekOffset(offset);
+    setSelectedDay(offset === 0 ? (new Date().getDay() + 6) % 7 : 0);
   };
 
-  // const getDayName = (date: Date, locale: string) =>
-  //   date.toLocaleDateString(locale, { weekday: 'long' });
-
-  const fetchData = async () => {
-    // if(weekAnime) return;
-    // const weekSchedule: Option[] = [];
-
-    // for(let i = 1; i < 8; i++) {
-    //   const endOfDay = new Date();
-    //   endOfDay.setHours(24 * i, 0, 0, -1);
-    //   const dayName = getDayName(endOfDay, 'en-US');
-    //   weekSchedule.push({
-    //     label: dayName,
-    //     value: airingDataToListAnimeData(
-    //       (await getAiredAnime(viewerId, 60, 86400, Math.floor(endOfDay.getTime() / 1000))).airingSchedules
-    //     )
-    //   })
-    // }
-    // setWeekAnime(weekSchedule);
-  };
-
-  const handleScroll = async (event: any) => {
-    const target: HTMLDivElement = event.target;
-    const position = target.scrollTop;
-    const height = target.scrollHeight - target.offsetHeight;
-    const current = Date.now() / 1000;
-
-    if(Math.floor(height - position) > 1 || current - lastUpdate < 1)
-      return;
-
-    setLastUpdate(current);
-    populateAiredAnime();
-  };
+  const weekLabel = `${days[0].toLocaleDateString(locale, {
+    day: 'numeric',
+    month: 'short',
+  })} – ${days[6].toLocaleDateString(locale, {
+    day: 'numeric',
+    month: 'short',
+  })}`;
 
   return (
-    <div className="body-container show-tab" onScroll={handleScroll}>
+    <div className="body-container show-tab">
       <div className="main-container lifted schedule-page">
         <main>
-          {/* <Slideshow listAnimeData={todayAnime} maxAmount={todayAnime.length}/>
-          <AnimeSection
-            title="Today's Schedule"
-            animeData={todayAnime}
-          /> */}
-          {/* <h1>Week Schedule</h1>
-          {weekAnime && weekAnime.length > 0 && <AnimeSections
-            id={'week'}
-            selectedLabel={getDayName(new Date(), 'en-US')}
-            options={weekAnime}
-          />} */}
-          <Heading text="Recently Aired"/>
-          <div className="entries-container">
-            {!airedAnime ? (
-              <div className="activity-indicator">
-                <Dots />
+          <Heading text={t('Weekly Schedule')} />
+
+          <div className="schedule-toolbar">
+            <button
+              className="schedule-nav"
+              onClick={() => changeWeek(weekOffset - 1)}
+              title={t('Previous week')}
+            >
+              <FontAwesomeIcon icon={faChevronLeft} />
+            </button>
+            <span className="schedule-week">
+              {weekOffset === 0 ? `${t('This week')} · ` : ''}
+              {weekLabel}
+            </span>
+            <button
+              className="schedule-nav"
+              onClick={() => changeWeek(weekOffset + 1)}
+              title={t('Next week')}
+            >
+              <FontAwesomeIcon icon={faChevronRight} />
+            </button>
+
+            {logged && (
+              <div className="schedule-filter">
+                <span onClick={() => setOnlyMyList(!onlyMyList)}>
+                  {t('Only my list')}
+                </span>
+                <label className="switch">
+                  <input
+                    type="checkbox"
+                    checked={onlyMyList}
+                    onChange={() => setOnlyMyList(!onlyMyList)}
+                  />
+                  <span className="slider round"></span>
+                </label>
               </div>
-            ) : (
-              airedAnime.map((value, index) => (
-                <AnimeEntry key={index} listAnimeData={value} />
-              ))
             )}
           </div>
+
+          <div className="schedule-days">
+            {days.map((day, index) => (
+              <button
+                key={index}
+                className={`schedule-day${index === selectedDay ? ' active' : ''}${
+                  sameDay(day, today) ? ' today' : ''
+                }`}
+                onClick={() => setSelectedDay(index)}
+              >
+                <span className="weekday">
+                  {capitalize(
+                    day.toLocaleDateString(locale, { weekday: 'long' }),
+                  )}
+                </span>
+                <span className="date">
+                  {sameDay(day, today)
+                    ? t('Today')
+                    : day.toLocaleDateString(locale, {
+                        day: 'numeric',
+                        month: 'short',
+                      })}
+                </span>
+                {schedules && <span className="count">{countForDay(day)}</span>}
+              </button>
+            ))}
+          </div>
+
+          {error && (
+            <p className="schedule-empty">{t('Could not load the schedule.')}</p>
+          )}
+
+          {!daySchedules && !error ? (
+            <div className="schedule-loading">
+              <Dots />
+            </div>
+          ) : daySchedules && daySchedules.length === 0 ? (
+            <p className="schedule-empty">{t('Nothing airs this day.')}</p>
+          ) : (
+            <div className="entries-container">
+              {daySchedules?.map((schedule) => {
+                const aired = schedule.airingAt <= now;
+                const listAnimeData: ListAnimeData = {
+                  id: null,
+                  mediaId: null,
+                  progress: null,
+                  media: schedule.media!,
+                };
+
+                return (
+                  <div
+                    className="schedule-item"
+                    key={`${schedule.media?.id}-${schedule.episode}`}
+                  >
+                    <div className={`schedule-badge${aired ? ' aired' : ''}`}>
+                      <FontAwesomeIcon icon={aired ? faCircleCheck : faClock} />
+                      <span>
+                        {aired
+                          ? t('Aired')
+                          : t('Airs at {time}', {
+                              time: formatTime(schedule.airingAt),
+                            })}
+                      </span>
+                      <span className="episode">
+                        {t('Ep. {n}', { n: schedule.episode })}
+                      </span>
+                    </div>
+                    <AnimeEntry listAnimeData={listAnimeData} />
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </main>
       </div>
     </div>
-  )
-}
-
+  );
+};
 
 export default Tab5;

@@ -26,6 +26,21 @@ export const setDefaultStoreVariables = () => {
     if (STORE.has(key)) continue;
     STORE.set(key, value);
   }
+
+  // "AnimeAV1 (Latino)" became "Latino" (AnimeAV1 + LatAnime)
+  if (STORE.get('source_flag') === 'ANIMEAV1_LATINO')
+    STORE.set('source_flag', 'LATINO');
+
+  // "Latino" gained new sources (HenaoJara): forget its remembered
+  // matches once, so every anime is searched again in all of them
+  const LATINO_SOURCES_VERSION = 2;
+  if (((STORE.get('latino_sources_version') as number) ?? 1) < LATINO_SOURCES_VERSION) {
+    const cache = (STORE.get('provider_match_cache') ?? {}) as Record<string, any>;
+    for (const key of Object.keys(cache))
+      if (key.includes('-LATINO-')) delete cache[key];
+    STORE.set('provider_match_cache', cache);
+    STORE.set('latino_sources_version', LATINO_SOURCES_VERSION);
+  }
 };
 
 export const getSourceFlag = async (): Promise<Provider | null> => {
@@ -53,6 +68,12 @@ export const getSourceFlag = async (): Promise<Provider | null> => {
     }
     case 'ANIMEUNITY': {
       return 'ANIMEUNITY';
+    }
+    case 'LATINO': {
+      return 'LATINO';
+    }
+    case 'ANIMEAV1_SUB': {
+      return 'ANIMEAV1_SUB';
     }
     default: {
       return null;

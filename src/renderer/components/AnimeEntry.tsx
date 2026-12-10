@@ -3,7 +3,7 @@ import './styles/AnimeEntry.css';
 import { faCalendar, faCircleDot } from '@fortawesome/free-regular-svg-icons';
 import { faTv } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Skeleton from 'react-loading-skeleton';
 
 import {
@@ -14,6 +14,10 @@ import {
 } from '../../modules/utils';
 import { ListAnimeData } from '../../types/anilistAPITypes';
 import AnimeModal from './modals/AnimeModal';
+import {
+  isLatino,
+  onLatinoCatalogChange,
+} from '../../modules/latinoCatalog';
 
 const StatusDot: React.FC<{
   listAnimeData?: ListAnimeData | undefined;
@@ -66,6 +70,16 @@ const AnimeEntry: React.FC<{
   const [imageLoaded, setImageLoaded] = useState(false);
   const modalRef = useRef(null);
 
+  // "Latino" tag: refresh when the list of Latin Spanish animes changes
+  const [latino, setLatino] = useState<boolean>(
+    isLatino(listAnimeData?.media),
+  );
+  useEffect(() => {
+    const update = () => setLatino(isLatino(listAnimeData?.media));
+    update();
+    return onLatinoCatalogChange(update);
+  }, [listAnimeData?.media?.id]);
+
   return (
     <>
       {listAnimeData && hasModalBeenShowed && (
@@ -100,6 +114,7 @@ const AnimeEntry: React.FC<{
                 setImageLoaded(true);
               }}
             />
+            {latino && <span className="latino-tag">Latino</span>}
           </div>
         ) : (
           <Skeleton className="anime-cover" />

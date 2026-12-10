@@ -46,6 +46,9 @@ import { AuthContext } from '../../App';
 import { ButtonCircle, ButtonMain } from '../Buttons';
 import { stat } from 'fs';
 import Store from 'electron-store';
+import { getLanguage, t } from '../../../modules/i18n';
+import { getSpanishSynopsis } from '../../../modules/spanishInfo';
+import { getListEntry, setListEntry } from '../../../modules/listStatus';
 
 const store = new Store();
 
@@ -106,10 +109,10 @@ export const AnimeModalGenres: React.FC<{
 }> = ({ genres }) => {
   return (
     <p className="additional-info">
-      {'Genres: '}
+      {t('Genres: ')}
       {genres?.map((genre, index) => (
         <span key={index}>
-          {genre}
+          {t(genre)}
           {genres?.length! - 1 !== index && ', '}
         </span>
       ))}
@@ -122,7 +125,7 @@ export const AnimeModalOtherTitles: React.FC<{
 }> = ({ synonyms }) => {
   return (
     <p className="additional-info">
-      {synonyms.length !== 0 && 'Other titles: '}
+      {synonyms.length !== 0 && t('Other titles: ')}
       {synonyms?.map((title, index) => (
         <span key={index}>
           {title}
@@ -144,14 +147,14 @@ export const AnimeModalEpisodes: React.FC<{
 
   return (
     <li>
-      {format === 'Movie' ? (
+      {listAnimeData.media.format === 'MOVIE' ? (
         <>
           <FontAwesomeIcon
             className="i"
             icon={faStopwatch}
             style={{ marginRight: 7 }}
           />
-          {duration} Minutes
+          {duration} {t('Minutes')}
         </>
       ) : (
         <>
@@ -161,7 +164,9 @@ export const AnimeModalEpisodes: React.FC<{
             style={{ marginRight: 7 }}
           />
           {availableEpisodes || '?'}{' '}
-          {status === 'Releasing' && ` / ${episodes || '?'}`} Episodes
+          {listAnimeData.media.status === 'RELEASING' &&
+            ` / ${episodes || '?'}`}{' '}
+          {t('Episodes')}
         </>
       )}
     </li>
@@ -175,6 +180,22 @@ export const AnimeModalDescription: React.FC<{
 
   const [fullText, setFullText] = useState<boolean>(false);
   const [ellipsis, setEllpisis] = useState<boolean>(false);
+  const [spanishSynopsis, setSpanishSynopsis] = useState<string | null>(
+    null,
+  );
+
+  // AniList only has English descriptions: use AnimeAV1's Spanish synopsis
+  useEffect(() => {
+    let cancelled = false;
+    setSpanishSynopsis(null);
+    if (getLanguage() === 'es')
+      getSpanishSynopsis(listAnimeData.media, true).then((synopsis) => {
+        if (!cancelled) setSpanishSynopsis(synopsis);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [listAnimeData.media.id]);
 
   const handleToggleFullText = () => {
     setFullText(!fullText);
@@ -198,7 +219,11 @@ export const AnimeModalDescription: React.FC<{
         onClick={handleToggleFullText}
         dangerouslySetInnerHTML={{
           __html: DOMPurify.sanitize(
-            parseDescription(listAnimeData.media.description ?? ''),
+            spanishSynopsis
+              ? spanishSynopsis.replace(/\n/g, '<br>')
+              : listAnimeData.media.description?.trim()
+                ? parseDescription(listAnimeData.media.description)
+                : `<i>${t('No description available.')}</i>`,
           ),
         }}
       ></div>
@@ -215,7 +240,7 @@ export const AnimeModalDescription: React.FC<{
               icon={faChevronUp}
               style={{ marginRight: 7 }}
             />
-            Show less
+            {t("Show less")}
           </>
         ) : (
           <>
@@ -224,7 +249,7 @@ export const AnimeModalDescription: React.FC<{
               icon={faChevronDown}
               style={{ marginRight: 7 }}
             />
-            Show more
+            {t("Show more")}
           </>
         )}
       </span>
@@ -237,15 +262,25 @@ export const AnimeModalWatchButtons: React.FC<{
   localProgress?: number;
   onPlay: (episode: number) => void;
   loading: boolean;
-}> = ({ listAnimeData, localProgress, onPlay, loading = false }) => {
+  /** when set, watching is not possible: show this text instead */
+  unavailableText?: string;
+}> = ({
+  listAnimeData,
+  localProgress,
+  onPlay,
+  loading = false,
+  unavailableText,
+}) => {
   const logged = useContext(AuthContext);
 
   const [progress, setProgress] = useState<number | undefined>(
     getProgress(listAnimeData.media),
   );
 
+  const mediaId = listAnimeData.media.id!;
   const [listStatus, setListStatus] = useState<MediaListStatus | undefined>(
-    listAnimeData.media.mediaListEntry?.status,
+    () =>
+      (getListEntry(mediaId) ?? listAnimeData.media.mediaListEntry)?.status,
   );
 
   // const progress = getProgress(listAnimeData.media);
@@ -257,17 +292,35 @@ export const AnimeModalWatchButtons: React.FC<{
     if (localProgress) setProgress(localProgress);
   }, [localProgress]);
 
-  const handleListStatusChange = (status: MediaListStatus | undefined) => {
+  const handleListStatusChange = (
+    status: MediaListStatus | undefined,
+    id?: number,
+  ) => {
     setListStatus(status);
+    setListEntry(mediaId, {
+      status,
+      id: id ?? getListEntry(mediaId)?.id ?? listAnimeData.media.mediaListEntry?.id,
+    });
   };
+
+  const unavailableButton = unavailableText ? (
+    <ButtonMain
+      text={unavailableText}
+      icon={faBan}
+      tint="light"
+      shadow
+      disabled
+    />
+  ) : null;
 
   return logged ? (
     <div className="watch-buttons">
-      {listAnimeData.media.status !== 'NOT_YET_RELEASED' && (
+      {unavailableButton}
+      {!unavailableButton && listAnimeData.media.status !== 'NOT_YET_RELEASED' && (
         <>
           {progress === 0 && (
             <ButtonMain
-              text="Watch now"
+              text={t("Watch now")}
               icon={faPlay}
               tint="light"
               shadow
@@ -286,7 +339,7 @@ export const AnimeModalWatchButtons: React.FC<{
           ) : (
             progress === episodes && (
               <ButtonMain
-                text="Watch again"
+                text={t("Watch again")}
                 icon={faRotate}
                 tint="light"
                 shadow
@@ -299,7 +352,7 @@ export const AnimeModalWatchButtons: React.FC<{
             progress !== episodes &&
             progress !== availableEpisodes && (
               <ButtonMain
-                text={`Resume from Ep. ${progress! + 1}`}
+                text={t('Resume from Ep. {n}', { n: progress! + 1 })}
                 icon={faPlay}
                 tint="light"
                 shadow
@@ -325,13 +378,15 @@ export const AnimeModalWatchButtons: React.FC<{
     </div>
   ) : (
     <div className="watch-buttons">
-      <ButtonMain
-        text="Watch now"
-        icon={faPlay}
-        tint="light"
-        shadow
-        onClick={() => onPlay(1)}
-      />
+      {unavailableButton ?? (
+        <ButtonMain
+          text={t('Watch now')}
+          icon={faPlay}
+          tint="light"
+          shadow
+          onClick={() => onPlay(1)}
+        />
+      )}
     </div>
   );
 };
@@ -339,42 +394,32 @@ export const AnimeModalWatchButtons: React.FC<{
 export const IsInListButton: React.FC<{
   listAnimeData: ListAnimeData;
   listStatus?: MediaListStatus | undefined;
-  onListStatusChange: (status: MediaListStatus | undefined) => void;
+  onListStatusChange: (status: MediaListStatus | undefined, id?: number) => void;
 }> = ({ listAnimeData, listStatus, onListStatusChange }) => {
-  const [inList, setInList] = useState<boolean>(false);
-  const [listId, setListId] = useState<number | undefined>(
-    listAnimeData.media.mediaListEntry?.id,
-  );
+  const mediaId = listAnimeData.media.id!;
+  // shown from the status the parent keeps, so it stays right on reopen
+  const inList = listStatus === 'PLANNING';
 
   const removeFromList = () => {
+    const listId =
+      getListEntry(mediaId)?.id ?? listAnimeData.media.mediaListEntry?.id;
     deleteAnimeFromList(listId).then((deleted) => {
-      if (deleted) {
-        setInList(false);
-        onListStatusChange(undefined);
-      }
+      if (deleted) onListStatusChange(undefined);
     });
   };
 
   const addToList = () => {
-    updateAnimeFromList(listAnimeData.media.id, 'PLANNING').then((data) => {
-      if (data) {
-        setListId(data);
-        setInList(true);
-        onListStatusChange('PLANNING');
-      }
+    updateAnimeFromList(mediaId, 'PLANNING').then((id) => {
+      if (id) onListStatusChange('PLANNING', id);
     });
   };
-
-  useEffect(() => {
-    setInList(listStatus === 'PLANNING');
-  }, []);
 
   return (
     <ButtonCircle
       icon={inList ? faBookmarkSolid : faBookmark}
       tint="empty"
       shadow
-      tooltipText={inList ? 'Remove from list' : 'Add to list'}
+      tooltipText={inList ? t('Remove from list') : t('Add to list')}
       onClick={inList ? removeFromList : addToList}
     />
   );
@@ -406,8 +451,8 @@ export const RemoveButton: React.FC<{
       icon={faXmark}
       tint="empty"
       hoverButtons={[
-        { icon: faCheck, text: 'Completed', action: markAsCompleted },
-        { icon: faTrash, text: 'Dropped', action: markAsDropped },
+        { icon: faCheck, text: t("Completed"), action: markAsCompleted },
+        { icon: faTrash, text: t("Dropped"), action: markAsDropped },
       ]}
       shadow
     />

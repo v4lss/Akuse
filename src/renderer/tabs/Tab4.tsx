@@ -1,3 +1,4 @@
+import { ipcRenderer } from 'electron';
 import Store from 'electron-store';
 import * as os from 'os';
 import React, { ChangeEvent, useContext, useEffect, useState } from 'react';
@@ -8,6 +9,14 @@ import { getOptions, makeRequest } from '../../modules/requests';
 import { AuthContext } from '../App';
 import Heading from '../components/Heading';
 import Select from '../components/Select';
+import {
+  getLanguage,
+  Language,
+  LANGUAGES,
+  setLanguage,
+  t,
+} from '../../modules/i18n';
+import { onSourceChanged } from '../../modules/latinoCatalog';
 
 const STORE = new Store();
 
@@ -19,7 +28,9 @@ export type Provider =
   | 'PAHE'
   | 'ANIMEPARADISE'
   | 'ANIMEHEAVEN'
-  | 'ANIMEUNITY';
+  | 'ANIMEUNITY'
+  | 'LATINO'
+  | 'ANIMEAV1_SUB';
 
 interface Option {
   value: any;
@@ -27,6 +38,8 @@ interface Option {
 }
 
 export const LANGUAGE_OPTIONS: Option[] = [
+  { value: 'LATINO', label: '🇲🇽 Latino (AnimeAV1 + LatAnime)' },
+  { value: 'ANIMEAV1_SUB', label: '🇪🇸 AnimeAV1 (Sub Español)' },
   { value: 'YUKI', label: '🇺🇸 Yuki' },
   { value: 'ANIMEUNITY', label: '🇮🇹 AnimeUnity' },
   { value: 'MAZE', label: '🇺🇸 Maze' },
@@ -49,7 +62,7 @@ const Element: React.FC<{
       className={`item${onClick ? ' clickable' : ''}${disabled ? ' disabled' : ''}`}
       onClick={onClick}
     >
-      {newItem && <span className="new-item">New!</span>}
+      {newItem && <span className="new-item">{t('New!')}</span>}
       <p>{label}</p>
       {children}
     </div>
@@ -221,6 +234,7 @@ const Tab4: React.FC<{ viewerId: number | null }> = ({ viewerId }) => {
 
   const handleLanguageChange = (value: any) => {
     STORE.set('source_flag', value);
+    onSourceChanged();
     setSelectedLanguage(value);
   };
 
@@ -258,15 +272,30 @@ const Tab4: React.FC<{ viewerId: number | null }> = ({ viewerId }) => {
       case 'General':
         return (
           <div className="show">
+            <SelectElement
+              label={t('App language')}
+              value={getLanguage()}
+              options={LANGUAGES}
+              zIndex={6}
+              onChange={(value: any) => {
+                if (value === getLanguage()) return;
+                setLanguage(value as Language);
+                ipcRenderer.send('language-changed');
+                // reload so every text is rendered in the new language
+                window.location.reload();
+              }}
+              width={180}
+            />
+
             {/* <CheckboxElement
-              label="Light mode (disables some data fetching, which can help avoid issues for slow connections)."
+              label={t("Light mode (disables some data fetching, which can help avoid issues for slow connections).")}
               checked={lightMode}
               newItem
               onChange={handleLightMode}
             /> */}
 
             <CheckboxElement
-              label="Show 18+ content"
+              label={t("Show 18+ content")}
               checked={adultContent}
               onChange={handleAdultContent}
             />
@@ -276,7 +305,7 @@ const Tab4: React.FC<{ viewerId: number | null }> = ({ viewerId }) => {
         return (
           <div className="show">
             <SelectElement
-              label="Select the language in which you want to watch the episodes"
+              label={t("Select the language in which you want to watch the episodes")}
               value={selectedLanguage}
               options={LANGUAGE_OPTIONS}
               zIndex={5}
@@ -285,19 +314,19 @@ const Tab4: React.FC<{ viewerId: number | null }> = ({ viewerId }) => {
             />
 
             <CheckboxElement
-              label="Watch dubbed"
+              label={t("Watch dubbed")}
               checked={watchDubbed}
               onChange={handleWatchDubbedChange}
             />
 
             <CheckboxElement
-              label="Autoplay next episode"
+              label={t("Autoplay next episode")}
               checked={autoplayNext}
               onChange={handleAutoplayNextChange}
             />
 
             <SelectElement
-              label="Select the duration of the default intro skip (in seconds)"
+              label={t("Select the duration of the default intro skip (in seconds)")}
               value={introSkipTime}
               options={[
                 { value: 60, label: '60' },
@@ -314,7 +343,7 @@ const Tab4: React.FC<{ viewerId: number | null }> = ({ viewerId }) => {
             />
 
             <SelectElement
-              label="Select the amount you want to skip using the arrows (in seconds)"
+              label={t("Select the amount you want to skip using the arrows (in seconds)")}
               value={skipTime}
               options={[
                 { label: '1', value: 1 },
@@ -333,13 +362,13 @@ const Tab4: React.FC<{ viewerId: number | null }> = ({ viewerId }) => {
         return (
           <div className="show">
             <CheckboxElement
-              label="Display the video duration instead of the remaining time."
+              label={t("Display the video duration instead of the remaining time.")}
               checked={showDuration}
               onChange={handleShowDurationChange}
             />
 
             <SelectElement
-              label="Episodes Per Page"
+              label={t("Episodes Per Page")}
               value={episodesPerPage}
               options={[
                 { value: 5, label: '5' },
@@ -360,14 +389,14 @@ const Tab4: React.FC<{ viewerId: number | null }> = ({ viewerId }) => {
           <div className="show">
             {logged && (
               <CheckboxElement
-                label="Update AniList progress and lists automatically"
+                label={t("Update AniList progress and lists automatically")}
                 checked={updateProgress}
                 onChange={handleUpdateProgressChange}
               />
             )}
 
             <CheckboxElement
-              label="Clear local history"
+              label={t("Clear local history")}
               checked={clearHistory}
               onChange={handleClearHistory}
             />
@@ -379,33 +408,33 @@ const Tab4: React.FC<{ viewerId: number | null }> = ({ viewerId }) => {
   return (
     <div className="body-container show-tab">
       <div className="main-container">
-        <Heading text="Settings" />
+        <Heading text={t("Settings")} />
 
         <div className="settings-page">
           <div className="left">
             <Element
-              label="General"
+              label={t("General")}
               disabled={activeSection !== 'General'}
               onClick={() => {
                 setActiveSection('General');
               }}
             />
             <Element
-              label="Player"
+              label={t("Player")}
               disabled={activeSection !== 'Player'}
               onClick={() => {
                 setActiveSection('Player');
               }}
             />
             <Element
-              label="Appearance"
+              label={t("Appearance")}
               disabled={activeSection !== 'Appearance'}
               onClick={() => {
                 setActiveSection('Appearance');
               }}
             />
             <Element
-              label="Sync & Storage"
+              label={t("Sync & Storage")}
               disabled={activeSection !== 'Sync & Storage'}
               onClick={() => {
                 setActiveSection('Sync & Storage');

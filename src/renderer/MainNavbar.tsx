@@ -24,6 +24,7 @@ import { Link } from 'react-router-dom';
 import isAppImage from '../modules/packaging/isAppImage';
 import AuthCodeModal from './components/modals/AuthCodeModal';
 import UserModal from './components/modals/UserModal';
+import { t } from '../modules/i18n';
 
 const Li: React.FC<{
   text: string;
@@ -79,7 +80,7 @@ const MainNavbar: React.FC<{ avatar?: string }> = ({ avatar }) => {
     <nav className="main">
       <ul>
         <Li
-          text="Discover"
+          text={t("Discover")}
           icon={activeTab === 1 ? faCompassFull : faCompass}
           to="/"
           active={activeTab === 1}
@@ -87,7 +88,7 @@ const MainNavbar: React.FC<{ avatar?: string }> = ({ avatar }) => {
         />
         {logged && (
           <Li
-            text="Library"
+            text={t("Library")}
             icon={activeTab === 2 ? faBookmarkFull : faBookmark}
             to="/tab2"
             active={activeTab === 2}
@@ -95,21 +96,21 @@ const MainNavbar: React.FC<{ avatar?: string }> = ({ avatar }) => {
           />
         )}
         <Li
-          text="Schedule"
+          text={t("Schedule")}
           icon={activeTab === 5 ? faCalendarFull : faCalendar}
           to="/tab5"
           active={activeTab === 5}
           onClick={() => setActiveTab(5)}
         />
         <Li
-          text="Search"
+          text={t("Search")}
           icon={activeTab === 3 ? faMagnifyingGlassPlus : faMagnifyingGlass}
           to="/tab3"
           active={activeTab === 3}
           onClick={() => setActiveTab(3)}
         />
         <Li
-          text="Settings"
+          text={t("Settings")}
           icon={faGear}
           to="/tab4"
           active={activeTab === 4}
@@ -132,7 +133,7 @@ const MainNavbar: React.FC<{ avatar?: string }> = ({ avatar }) => {
           </>
         ) : (
           <LiLink
-            text="Log-In"
+            text={t("Log-In")}
             icon={faCircleUser}
             onClick={() => {
               setShowAuthCodeModal(true);
@@ -147,7 +148,7 @@ const MainNavbar: React.FC<{ avatar?: string }> = ({ avatar }) => {
               onClose={() => setShowAuthCodeModal(false)}
             />
             {/* <LiLink
-              text="Insert auth code"
+              text={t("Insert auth code")}
               icon={faLaptopCode}
               onClick={() => setShowAuthCodeModal(true)}
             /> */}

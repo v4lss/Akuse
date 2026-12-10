@@ -12,6 +12,12 @@ import {
   searchInProvider as searchInProviderApi,
 } from '../../../modules/providers/api';
 import { ListAnimeData } from '../../../types/anilistAPITypes';
+import {
+  getActiveSource,
+  getSourceOverride,
+  setFallbackSource,
+  setSourceOverride,
+} from '../../../modules/sourceOverride';
 import { LANGUAGE_OPTIONS, Provider, SelectElement } from '../../tabs/Tab4';
 import { ModalPage, ModalPageShadow, ModalPageSizeableContent } from './Modal';
 import {
@@ -19,6 +25,8 @@ import {
   setProviderSearchMatch,
 } from '../../../modules/storeVariables';
 import Select from '../Select';
+import { t } from '../../../modules/i18n';
+import { onSourceChanged } from '../../../modules/latinoCatalog';
 
 const modalsRoot = document.getElementById('modals-root');
 const STORE = new Store();
@@ -30,7 +38,7 @@ const AutomaticProviderSearchModal: React.FC<{
   onClose: () => void;
   onPlay: (providerAnimeId: string) => void;
 }> = ({ show, listAnimeData, episode, onClose, onPlay }) => {
-  const provider = STORE.get('source_flag') as Provider;
+  const provider = getActiveSource() as Provider;
   const dubbed = STORE.get('dubbed') as boolean;
 
   const modalRef = useRef<HTMLDivElement>(null);
@@ -42,7 +50,14 @@ const AutomaticProviderSearchModal: React.FC<{
   const [selectedLanguage, setSelectedLanguage] = useState<string>(provider);
 
   const handleLanguageChange = (value: any) => {
-    STORE.set('source_flag', value);
+    // an anime without Latin Spanish only changes its own language
+    if (getSourceOverride()) {
+      setSourceOverride(value);
+      setFallbackSource(value);
+    } else {
+      STORE.set('source_flag', value);
+      onSourceChanged();
+    }
     setSelectedLanguage(value);
     setResults([]);
     startAutomaticMatch(value);
@@ -126,6 +141,7 @@ const AutomaticProviderSearchModal: React.FC<{
   // modal is opened
   useEffect(() => {
     if (show) {
+      setSelectedLanguage(getActiveSource());
       startAutomaticMatch();
     }
   }, [show]);
@@ -142,23 +158,23 @@ const AutomaticProviderSearchModal: React.FC<{
         <ModalPageSizeableContent
           width={400}
           closeModal={closeModal}
-          title="Select source"
+          title={t("Select source")}
         >
           <div
             className="automatic-provider-search-content"
             onKeyDown={handleInputKeydown}
           >
             <span style={{ marginBottom: 5 }}>
-              Auto-matches AniList titles to provider titles.
+              {t("Auto-matches AniList titles to provider titles.")}
               <br />
-              If incorrect or missing, use the search bar.
+              {t("If incorrect or missing, use the search bar.")}
             </span>
 
             <div className="search-container">
               <input
                 type="text"
                 id="search-page-filter-title"
-                placeholder="Search manually by title..."
+                placeholder={t("Search manually by title...")}
                 value={selectedTitle}
                 onChange={(event: any) => setSelectedTitle(event.target.value)}
               />
@@ -217,11 +233,11 @@ const AutomaticProviderSearchModal: React.FC<{
                         )}
                         <div className="right">
                           <p>
-                            <strong>Title: </strong>
+                            <strong>{t('Title: ')}</strong>
                             {result?.title}
                           </p>
                           <p>
-                            <strong>Id: </strong>
+                            <strong>{t('Id: ')}</strong>
                             {result?.id}
                           </p>
                         </div>

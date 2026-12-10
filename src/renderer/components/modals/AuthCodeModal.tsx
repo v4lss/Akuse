@@ -7,6 +7,7 @@ import ReactDOM from 'react-dom';
 
 import { ButtonMain } from '../Buttons';
 import { ModalPage, ModalPageShadow, ModalPageSizeableContent } from './Modal';
+import { t } from '../../../modules/i18n';
 
 const modalsRoot = document.getElementById('modals-root');
 
@@ -29,22 +30,23 @@ const AuthCodeModal: React.FC<{ show: boolean; onClose: () => void }> = ({
         <ModalPageSizeableContent
           width={400}
           closeModal={onClose}
-          title="Insert authentication code"
+          title={t("Insert authentication code")}
         >
           <div className="auth-code-modal-content">
-            Whether you're using an AppImage or you're in a Development
-            environment, paste here your authentication code to log-in.
+            {t(
+              "Whether you're using an AppImage or you're in a Development environment, paste here your authentication code to log-in.",
+            )}
             <input
               type="text"
               id="search-page-filter-title"
-              placeholder="Authorization Code.."
+              placeholder={t("Authorization Code..")}
               value={code}
               onChange={handleCodeChange}
             />
           </div>
           <div className="log-in-wrapper">
             <ButtonMain
-              text={'Log-in'}
+              text={t('Log-In')}
               tint="light"
               icon={faRightToBracket}
               onClick={() => {

@@ -25,4 +25,6 @@ export const animeCustomTitles: AnimeCustomTitles = {
   HIANIME: {},
   ANIMEHEAVEN: {},
   ANIMEUNITY: {},
+  LATINO: {},
+  ANIMEAV1_SUB: {},
 };

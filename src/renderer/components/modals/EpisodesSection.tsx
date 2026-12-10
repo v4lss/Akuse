@@ -7,6 +7,7 @@ import { ListAnimeData } from '../../../types/anilistAPITypes';
 import { EpisodeInfo } from '../../../types/types';
 import Select from '../Select';
 import EpisodeEntry from './EpisodeEntry';
+import { t } from '../../../modules/i18n';
 
 const store = new Store();
 interface EpisodesSectionProps {
@@ -72,7 +73,7 @@ const EpisodesSection: React.FC<EpisodesSectionProps> = ({
         {pages.length !== 0 && (
           <>
             <div className="episodes-options">
-              <h2>Episodes</h2>
+              <h2>{t('Episodes')}</h2>
               <div className="right">
                 {episodes > (store.get('episodes_per_page') as number) && (
                   <Select
@@ -107,32 +108,37 @@ const EpisodesSection: React.FC<EpisodesSectionProps> = ({
                     hasInfoLoaded={episodesInfoHasFetched}
                     number={episodesInfo ? `Ep: ${episode} - ` : ''}
                     cover={
-                      episodesInfo
-                        ? (episodesInfo[episode]?.image ??
-                          listAnimeData.media.bannerImage ??
-                          '')
-                        : (listAnimeData.media.bannerImage ?? '')
+                      (episodesInfo && episodesInfo[episode]?.image) ||
+                      listAnimeData.media.bannerImage ||
+                      listAnimeData.media.coverImage?.extraLarge ||
+                      null
+                    }
+                    fallbackCover={
+                      listAnimeData.media.coverImage?.extraLarge ?? null
                     }
                     title={
                       episodesInfo && episodesInfo[episode]?.title
                         ? (episodesInfo[episode]?.title?.en ??
-                          `Episode ${episode}`)
-                        : `Episode ${episode}`
+                          t('Episode {n}', { n: episode }))
+                        : t('Episode {n}', { n: episode })
                     }
                     description={
                       episodesInfo
                         ? (episodesInfo[episode]?.summary ??
-                          'No description available.')
-                        : 'No description available.'
+                          t('No description available.'))
+                        : t('No description available.')
                     }
                     releaseDate={
-                      episodesInfo
-                        ? (parseAirdate(episodesInfo[episode]?.airdate || '') ??
-                          '')
-                        : ''
+                      episodesInfo && episodesInfo[episode]?.airdate
+                        ? (parseAirdate(episodesInfo[episode].airdate!) ?? null)
+                        : null
                     }
                     duration={
-                      episodesInfo ? `${episodesInfo[episode]?.length}min` : ''
+                      episodesInfo && episodesInfo[episode]?.length
+                        ? `${episodesInfo[episode].length} min`
+                        : listAnimeData.media.duration
+                          ? `${listAnimeData.media.duration} min`
+                          : null
                     }
                     loading={loading}
                   />
@@ -167,7 +173,7 @@ export default EpisodesSection;
       setWidenInput(false);
       setSearchValue('');
     }}
-    placeholder='Search...'
+    placeholder={t('Search...')}
     style={{ width: widenInput ? 300 : 75 }}
     type="text"
     value={searchValue}

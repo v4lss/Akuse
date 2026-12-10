@@ -11,6 +11,7 @@ import MenuBuilder from './menu';
 import { resolveHtmlPath } from './util';
 import { OS } from '../modules/os';
 import { getRandomDiscordPhrase } from '../modules/utils';
+import { t } from '../modules/i18n';
 
 const STORE = new Store();
 
@@ -109,8 +110,46 @@ const createWindow = async () => {
 
   // Open urls in the user's browser
   mainWindow.webContents.setWindowOpenHandler((edata) => {
-    shell.openExternal(edata.url);
+    // embedded video players (iframes) often try to open ad popups:
+    // only open links that come from the app itself
+    const referrer = edata.referrer?.url ?? '';
+    const fromApp =
+      referrer === '' ||
+      referrer.startsWith('http://localhost') ||
+      referrer.startsWith('file://');
+
+    if (fromApp) shell.openExternal(edata.url);
     return { action: 'deny' };
+  });
+
+  // Request headers for video sources (Electron keeps only ONE listener
+  // per session, so every rule goes here). Hosts are matched in code, as
+  // these sites change domains often (uqload.is -> .vc, vwv. -> ww1.):
+  //  - MP4Upload and Uqload reject the app's localhost Referer:
+  //    request their files without one, like a direct link
+  //  - HenaoJara only answers its server list to its own pages
+  mainWindow.webContents.session.webRequest.onBeforeSendHeaders(
+    { urls: ['https://*/*', 'http://*/*'] },
+    (details, callback) => {
+      const { hostname, pathname, origin } = new URL(details.url);
+      const requestHeaders = { ...details.requestHeaders };
+
+      if (/(^|\.)(mp4upload\.com|uqload\.[a-z]+)$/.test(hostname)) {
+        delete requestHeaders.Referer;
+        delete requestHeaders.referer;
+      } else if (/(^|\.)henaojara\.[a-z]+$/.test(hostname) && pathname === '/hj') {
+        requestHeaders.Referer = `${origin}/`;
+        requestHeaders.Origin = origin;
+        requestHeaders['X-Requested-With'] = 'XMLHttpRequest';
+      }
+      callback({ requestHeaders });
+    },
+  );
+
+  // never let an embedded page redirect the whole app window
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (!url.startsWith('http://localhost') && !url.startsWith('file://'))
+      event.preventDefault();
   });
 };
 
@@ -316,7 +355,7 @@ async function setActivity(details?: string, state?: string, startTimestamp?: nu
 
 
   RPC.setActivity({
-    details: details || '🌸 Watch anime without ads.',
+    details: details || t('🌸 Watch anime without ads.'),
     state: state || getRandomDiscordPhrase(),
     startTimestamp: startTimestamp || Date.now(),
     largeImageKey: largeImageKey || 'icon',
@@ -325,7 +364,7 @@ async function setActivity(details?: string, state?: string, startTimestamp?: nu
     instance: instance || false,
     buttons: buttons || [
       {
-        label: 'Download akuse',
+        label: t('Download akuse'),
         url: 'https://github.com/akuse-app/akuse/releases/latest',
       },
     ],
@@ -336,6 +375,11 @@ RPC.on('ready', () => {
   setActivity();
 });
 RPC.login({ clientId }).catch(console.error);
+
+// app language changed in Settings: show the Discord status in it
+ipcMain.on('language-changed', () => {
+  setActivity();
+});
 
 ipcMain.on('update-presence', (event, data) => {
   setActivity(data.details, data.state, data.startTimestamp, data.largeImageKey, data.largeImageText, data.smallImageKey, data.instance, data.buttons);

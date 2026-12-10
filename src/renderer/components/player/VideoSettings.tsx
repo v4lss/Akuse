@@ -23,6 +23,7 @@ import React, {
 } from 'react';
 
 import Select from '../Select';
+import { t } from '../../../modules/i18n';
 
 const STORE = new Store();
 
@@ -212,7 +213,7 @@ const VideoSettings = forwardRef<HTMLDivElement, SettingsProps>(
         >
           <div className="tooltip">
             <FontAwesomeIcon className="i" icon={faGear} />
-            <div className="tooltip-text">Settings</div>
+            <div className="tooltip-text">{t('Settings')}</div>
           </div>
         </button>
         {show && (
@@ -220,7 +221,7 @@ const VideoSettings = forwardRef<HTMLDivElement, SettingsProps>(
             <li className="quality">
               <span>
                 <FontAwesomeIcon className="i label" icon={faVideo} />
-                Quality
+                {t("Quality")}
               </span>
               {hlsData && (
                 <Select
@@ -246,7 +247,7 @@ const VideoSettings = forwardRef<HTMLDivElement, SettingsProps>(
                 ) : (
                   <FontAwesomeIcon className="i label" icon={faVolumeHigh} />
                 )}
-                Volume
+                {t("Volume")}
               </span>
               <input
                 type="range"
@@ -260,7 +261,7 @@ const VideoSettings = forwardRef<HTMLDivElement, SettingsProps>(
             <li className="playback">
               <span>
                 <FontAwesomeIcon className="i label" icon={faClock} />
-                Speed
+                {t("Speed")}
               </span>
               <Select
                 zIndex={12}
@@ -282,7 +283,7 @@ const VideoSettings = forwardRef<HTMLDivElement, SettingsProps>(
             <li className="skip-time">
               <span>
                 <FontAwesomeIcon className="i label" icon={faRotateRight} />
-                Skip Time
+                {t("Skip Time")}
               </span>
               <Select
                 zIndex={11}
@@ -302,7 +303,7 @@ const VideoSettings = forwardRef<HTMLDivElement, SettingsProps>(
               <li className="subtitle-tracks">
                 <span>
                   <FontAwesomeIcon className="i label" icon={faLanguage} />
-                  Subtitles
+                  {t("Subtitles")}
                 </span>
                 <Select
                   zIndex={10}
@@ -319,7 +320,7 @@ const VideoSettings = forwardRef<HTMLDivElement, SettingsProps>(
             <li className="intro-skip-time">
               <span>
                 <FontAwesomeIcon className="i label" icon={faRotateRight} />
-                Intro Skip Time
+                {t("Intro Skip Time")}
               </span>
               <Select
                 zIndex={9}

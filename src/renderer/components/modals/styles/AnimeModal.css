@@ -455,3 +455,50 @@
 .anime-page button.exit:hover {
   color: var(--font-1);
 }
+
+.anime-page .language-fallback {
+  position: absolute;
+  bottom: 100px;
+  left: 25px;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 6px 14px;
+  border-radius: var(--border-radius);
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+  color: var(--font-1);
+  font-size: 0.9rem;
+}
+
+.anime-page .language-fallback select {
+  border: none;
+  border-radius: 8px;
+  padding: 5px 8px;
+  background: var(--color-3);
+  color: var(--font-1);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.anime-page .banner-wrapper {
+  overflow: hidden;
+  border-radius: var(--border-radius);
+}
+
+.anime-page .banner.banner-from-cover {
+  object-position: center 25%;
+  filter: blur(18px) brightness(0.45);
+  transform: scale(1.15);
+}
+
+.anime-page .episodes-section .episode-entry .image {
+  overflow: hidden;
+}
+
+.anime-page .episodes-section .episode-entry .image img.from-cover {
+  object-position: center 25%;
+  filter: blur(10px) brightness(0.6);
+  transform: scale(1.15);
+}

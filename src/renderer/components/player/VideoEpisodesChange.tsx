@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { getAvailableEpisodes } from '../../../modules/utils';
 import { ListAnimeData } from '../../../types/anilistAPITypes';
 import { EpisodeInfo } from '../../../types/types';
+import { t } from '../../../modules/i18n';
 
 const Episode: React.FC<{
   episode: number;
@@ -35,10 +36,10 @@ const Episode: React.FC<{
       <span className="number">{episodeInfo ? `Ep: ${episode} - ` : ''}</span>
       <span className="main">
         {episodeInfo && episodeInfo.title
-          ? (episodeInfo.title.en ?? `Episode ${episode}`)
-          : `Episode ${episode}`}
+          ? (episodeInfo.title.en ?? t('Episode {n}', { n: episode }))
+          : t('Episode {n}', { n: episode })}
       </span>
-      {isCurrent && <span className="current-tag">Watching now</span>}
+      {isCurrent && <span className="current-tag">{t('Watching now')}</span>}
     </div>
     {isOpen && (
       <div
@@ -49,7 +50,7 @@ const Episode: React.FC<{
       >
         <img src={episodeInfo?.image ?? media.bannerImage ?? ''} alt="" />
         <div className="info">
-          {episodeInfo?.summary ?? 'No description available.'}
+          {episodeInfo?.summary ?? t('No description available.')}
         </div>
       </div>
     )}
@@ -95,7 +96,7 @@ const VideoEpisodesChange: React.FC<{
         >
           <div className="tooltip">
             <FontAwesomeIcon className="i" icon={faLayerGroup} />
-            <div className="tooltip-text">Show Episodes</div>
+            <div className="tooltip-text">{t('Show Episodes')}</div>
           </div>
         </button>
         {show && (
@@ -128,7 +129,7 @@ const VideoEpisodesChange: React.FC<{
         >
           <div className="tooltip">
             <FontAwesomeIcon className="i" icon={faBackward} />
-            <div className="tooltip-text">Previous Episode</div>
+            <div className="tooltip-text">{t('Previous Episode')}</div>
           </div>
         </button>
       )}
@@ -139,7 +140,7 @@ const VideoEpisodesChange: React.FC<{
         >
           <div className="tooltip">
             <FontAwesomeIcon className="i" icon={faForward} />
-            <div className="tooltip-text">Next Episode</div>
+            <div className="tooltip-text">{t('Next Episode')}</div>
           </div>
         </button>
       )}

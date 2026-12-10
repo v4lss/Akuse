@@ -8,7 +8,7 @@ import {
   faMasksTheater,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import React, { useContext, useState } from 'react';
+import React, { useContext, useEffect, useRef, useState } from 'react';
 import Dots from 'react-activity/dist/Dots';
 
 import { FORMATS, GENRES, SEASONS, SORTS } from '../../constants/anilist';
@@ -21,6 +21,7 @@ import Heading from '../components/Heading';
 import { faTrashCan } from '@fortawesome/free-regular-svg-icons';
 import { PageInfo } from '../../types/anilistGraphQLTypes';
 import Store from 'electron-store';
+import { t } from '../../modules/i18n';
 
 const store = new Store();
 
@@ -37,6 +38,7 @@ const Tab3: React.FC = () => {
   const [hasNextPage, setHasNextPage] = useState(false);
   const [page, setPage] = useState(1);
 
+  const [searching, setSearching] = useState(false);
   const [searchedAnime, setSearchedAnime] = useState<
     ListAnimeData[] | undefined
   >([]);
@@ -83,22 +85,27 @@ const Tab3: React.FC = () => {
     let sort = '';
 
     let args = [
-      selectedTitle !== ''
-        ? (title = `search: "${selectedTitle}"`)
+      selectedTitle.trim() !== ''
+        ? (title = `search: ${JSON.stringify(selectedTitle.trim())}`)
         : (title = ''),
       selectedGenre !== ''
-        ? (genre = `genre: "${selectedGenre}"`)
+        ? (genre = `genre: ${JSON.stringify(selectedGenre)}`)
         : (genre = ''),
       selectedSeason !== ''
         ? (season = `season: ${selectedSeason}`)
         : (season = ''),
-      selectedYear !== ''
+      /^\d{4}$/.test(selectedYear)
         ? (year = `seasonYear: ${selectedYear}`)
         : (year = ''),
       selectedFormat !== ''
         ? (format = `format: ${selectedFormat}`)
         : (format = ''),
-      selectedSort !== '' ? (sort = `sort: ${selectedSort}`) : (sort = ''),
+      selectedSort !== ''
+        ? (sort = `sort: ${selectedSort}`)
+        : // no title to match: most popular first (also with no filters)
+          selectedTitle.trim() === ''
+          ? (sort = 'sort: POPULARITY_DESC')
+          : (sort = ''),
       store.get('adult_content') ? '' :
       'isAdult: false'
     ].filter((item) => !(item == ''));
@@ -106,31 +113,66 @@ const Tab3: React.FC = () => {
     return args.concat('type: ANIME').join(', ');
   }
 
-  const getSearchAnime = async (newSearch: boolean = false) => {
-    if(!hasNextPage && (page > 1 || !newSearch)) return searchedAnime;
+  // id of the latest search: results of older (slower) requests are ignored
+  const searchIdRef = useRef(0);
 
+  const getSearchAnime = async (newSearch: boolean = false) => {
+    if (!newSearch && !hasNextPage) return searchedAnime;
+
+    const requestPage = newSearch ? 1 : page;
     const result = newSearch ? [] : searchedAnime;
 
-    const anime = await searchFilteredAnime(getArgs(), viewerId, page);
+    const anime = await searchFilteredAnime(getArgs(), viewerId, requestPage);
     const pageInfo = anime.pageInfo as PageInfo;
 
     setHasNextPage(pageInfo.hasNextPage);
-    if(pageInfo.hasNextPage)
-      setPage(page + 1);
+    setPage(requestPage + 1);
 
     return result?.concat(animeDataToListAnimeData(anime));
-  }
+  };
 
   const handleSearchClick = async () => {
-    setSearchedAnime([]);
+    const searchId = ++searchIdRef.current;
+    setSearching(true);
 
-    setPage(1);
-    setHasNextPage(false);
-
-    setSearchedAnime(
-      await getSearchAnime(true)
-    );
+    try {
+      const results = await getSearchAnime(true);
+      if (searchId === searchIdRef.current) setSearchedAnime(results);
+    } catch (error) {
+      console.log(error);
+    } finally {
+      if (searchId === searchIdRef.current) setSearching(false);
+    }
   };
+
+  const hasFilters =
+    selectedTitle.trim() !== '' ||
+    selectedGenre !== '' ||
+    selectedSeason !== '' ||
+    /^\d{4}$/.test(selectedYear) ||
+    selectedFormat !== '' ||
+    selectedSort !== '';
+
+  // live search: search while typing / changing filters (debounced)
+  useEffect(() => {
+    // nothing searched: show the most popular animes right away
+    if (!hasFilters) {
+      handleSearchClick();
+      return;
+    }
+
+    // show loading right away, not "no results", while waiting to search
+    setSearching(true);
+    const timeout = setTimeout(() => handleSearchClick(), 400);
+    return () => clearTimeout(timeout);
+  }, [
+    selectedTitle,
+    selectedGenre,
+    selectedSeason,
+    selectedYear,
+    selectedFormat,
+    selectedSort,
+  ]);
 
   const handleInputKeydown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.keyCode === 229) return;
@@ -157,24 +199,24 @@ const Tab3: React.FC = () => {
   return (
     <div className="body-container  show-tab" onScroll={handleScroll}>
       <div className="main-container">
-        <Heading text="Search" />
+        <Heading text={t("Search")} />
         <main className="search">
           <div className="filters-container" onKeyDown={handleInputKeydown}>
             <div className="filter">
               <h2>
-                <FontAwesomeIcon className="i" icon={faHeading} /> Title
+                <FontAwesomeIcon className="i" icon={faHeading} /> {t('Title')}
               </h2>
               <input
                 type="text"
                 id="search-page-filter-title"
-                placeholder="Search..."
+                placeholder={t("Search...")}
                 value={selectedTitle}
                 onChange={handleTitleChange}
               />
             </div>
             <div className={`filter ${selectedGenre === '' ? '' : 'active'}`}>
               <h2>
-                <FontAwesomeIcon className="i" icon={faMasksTheater} /> Genre
+                <FontAwesomeIcon className="i" icon={faMasksTheater} /> {t('Genre')}
               </h2>
               <select
                 id="search-page-filter-genre"
@@ -191,7 +233,7 @@ const Tab3: React.FC = () => {
             </div>
             <div className={`filter ${selectedSeason === '' ? '' : 'active'}`}>
               <h2>
-                <FontAwesomeIcon className="i" icon={faLeaf} /> Season
+                <FontAwesomeIcon className="i" icon={faLeaf} /> {t('Season')}
               </h2>
               <div className="filter-divisor">
                 <select
@@ -209,7 +251,7 @@ const Tab3: React.FC = () => {
                 <input
                   type="number"
                   id="search-page-filter-year"
-                  placeholder="Year"
+                  placeholder={t("Year")}
                   value={selectedYear}
                   onChange={handleYearChange}
                 />
@@ -217,7 +259,7 @@ const Tab3: React.FC = () => {
             </div>
             <div className={`filter ${selectedFormat === '' ? '' : 'active'}`}>
               <h2>
-                <FontAwesomeIcon className="i" icon={faDisplay} /> Format
+                <FontAwesomeIcon className="i" icon={faDisplay} /> {t('Format')}
               </h2>
               <select
                 id="search-page-filter-format"
@@ -234,7 +276,7 @@ const Tab3: React.FC = () => {
             </div>
             <div className={`filter ${selectedSort === '' ? '' : 'active'}`}>
               <h2>
-                <FontAwesomeIcon className="i" icon={faFilter} /> Sort
+                <FontAwesomeIcon className="i" icon={faFilter} /> {t('Sort')}
               </h2>
               <select
                 id="search-page-filter-sort"
@@ -252,27 +294,37 @@ const Tab3: React.FC = () => {
             <div className="buttons">
               {/* <div className="filter">
                 <button id="search-clear" onClick={handleClearClick}>
-                  Clear
+                  {t("Clear")}
                 </button>
               </div> */}
               <button id="search-clear" onClick={handleClearClick}>
                 <FontAwesomeIcon className="i" icon={faTrashCan} />
               </button>
               <button id="search-submit" onClick={handleSearchClick}>
-                Search
+                {t("Search")}
               </button>
             </div>
           </div>
-          <div className="entries-container">
-            {!searchedAnime ? (
-              <div className="activity-indicator">
-                <Dots />
-              </div>
-            ) : (
-              searchedAnime.map((value, index) => (
-                <AnimeEntry key={index} listAnimeData={value} />
-              ))
-            )}
+          <div className="search-results">
+          {!hasFilters && (
+            <h2 className="search-section-title">{t('Most popular')}</h2>
+          )}
+          {searching && (!searchedAnime || searchedAnime.length === 0) ? (
+            <div className="search-status">
+              <Dots />
+            </div>
+          ) : (
+            hasFilters &&
+            !searching &&
+            searchedAnime?.length === 0 && (
+              <p className="search-status">{t('No results found.')}</p>
+            )
+          )}
+          <div className={`entries-container${searching ? ' refreshing' : ''}`}>
+            {searchedAnime?.map((value, index) => (
+              <AnimeEntry key={value.media.id ?? index} listAnimeData={value} />
+            ))}
+          </div>
           </div>
         </main>
       </div>

@@ -32,6 +32,8 @@ import { ButtonMain } from '../Buttons';
 import BottomControls from './BottomControls';
 import MidControls from './MidControls';
 import TopControls from './TopControls';
+import { t } from '../../../modules/i18n';
+import { getSeasonFromTitles } from '../../../modules/utils';
 
 const STORE = new Store();
 const style = getComputedStyle(document.body);
@@ -96,23 +98,42 @@ const VideoPlayer: React.FC<{
     !videoRef.current.ended &&
     videoRef.current.readyState > videoRef.current.HAVE_CURRENT_DATA;
 
-  if (!activity && episodeTitle) {
-    setActivity(true);
+  // Discord status: anime, season and episode (updated on every episode)
+  useEffect(() => {
+    if (!episodeTitle || episodeNumber < 1) return;
+
+    const info = episodeList?.[episodeNumber];
+    const season = info?.seasonNumber ?? getSeasonFromTitles(listAnime.media);
+    // with a season, use its own episode number (e.g. S3 E13)
+    const episode =
+      info?.seasonNumber && info?.episodeNumber
+        ? info.episodeNumber
+        : episodeNumber;
+
+    const label = season
+      ? t('S{season} · Ep. {n}', { season, n: episode })
+      : t('Ep. {n}', { n: episode });
+    const title = info?.title?.en;
+    const state = title ? `${label} · ${title}` : label;
+
     ipcRenderer.send('update-presence', {
-      details: `Watching ${listAnime.media.title?.english}`,
-      state: episodeTitle,
+      details: t('Watching {title}', {
+        title:
+          listAnime.media.title?.english ?? listAnime.media.title?.romaji ?? '',
+      }).slice(0, 128),
+      state: state.slice(0, 128),
       startTimestamp: Date.now(),
       largeImageKey: listAnime.media.coverImage?.large || 'akuse',
       largeImageText: listAnime.media.title?.english || 'akuse',
       smallImageKey: 'icon',
       buttons: [
         {
-          label: 'Download app',
+          label: t('Download app'),
           url: 'https://github.com/akuse-app/akuse/releases/latest',
         },
       ],
     });
-  }
+  }, [episodeNumber, episodeTitle]);
 
   // controls
   const [showControls, setShowControls] = useState<boolean>(false);
@@ -134,7 +155,9 @@ const VideoPlayer: React.FC<{
   // skip events
   const [skipEvents, setSkipEvents] = useState<SkipEvent[]>();
   const [showSkipEvent, setShowSkipEvent] = useState<boolean>(false);
-  const [skipEvent, setSkipEvent] = useState<string>('Skip Intro ');
+  const [skipEvent, setSkipEvent] = useState<string>(
+    t('Skip {name}', { name: t('Intro') }) + ' ',
+  );
   const [previousSkipEvent, setPreviousSkipEvent] = useState<string>('');
   const [subtitleTracks, setSubtitleTracks] = useState<
     ISubtitle[] | undefined
@@ -331,8 +354,8 @@ const VideoPlayer: React.FC<{
       setEpisodeTitle(
         episodeList
           ? (episodeList[animeEpisodeNumber].title?.en ??
-              `Episode ${animeEpisodeNumber}`)
-          : `Episode ${animeEpisodeNumber}`,
+              t('Episode {n}', { n: animeEpisodeNumber }))
+          : t('Episode {n}', { n: animeEpisodeNumber }),
       );
       setEpisodeDescription(
         episodeList ? (episodeList[animeEpisodeNumber].summary ?? '') : '',
@@ -385,6 +408,12 @@ const VideoPlayer: React.FC<{
       playHlsVideo(video, headers, subtitles);
     } else {
       if (videoRef.current) {
+        // direct files (mp4): start playing once the metadata is loaded
+        videoRef.current.addEventListener(
+          'loadedmetadata',
+          () => playVideoAndSetTime(),
+          { once: true },
+        );
         videoRef.current.src = video.url;
       }
     }
@@ -472,7 +501,10 @@ const VideoPlayer: React.FC<{
       try {
         if (!isPlaying()) {
           setPlaying(true);
-          videoRef.current.play();
+          videoRef.current.play().catch((error) => {
+            // AbortError = play() interrupted by pause/close: expected
+            if (error?.name !== 'AbortError') console.log(error);
+          });
         }
       } catch (error) {
         console.log(error);
@@ -521,8 +553,17 @@ const VideoPlayer: React.FC<{
   };
 
   const updateCurrentProgress = (completed: boolean = true) => {
+    // nothing was played (e.g. the source was not found): don't touch AniList
+    if (!episodeNumber || episodeNumber < 1) return;
+
     const status = listAnime.media.mediaListEntry?.status;
-    if (STORE.get('logged') as boolean) {
+    const savedProgress = listAnime.media.mediaListEntry?.progress ?? 0;
+    // never lower the progress when rewatching an older episode
+    const lowersProgress =
+      (status === 'CURRENT' || status === 'PAUSED') &&
+      episodeNumber <= savedProgress;
+
+    if ((STORE.get('logged') as boolean) && !lowersProgress) {
       switch (status) {
         case 'CURRENT': {
           updateAnimeProgress(listAnime.media.id!, episodeNumber);
@@ -536,6 +577,7 @@ const VideoPlayer: React.FC<{
             undefined,
             episodeNumber,
           );
+          break;
         }
         default: {
           updateAnimeFromList(
@@ -564,19 +606,19 @@ const VideoPlayer: React.FC<{
 
       if (currentEvent) {
         const eventName = AniSkip.getEventName(currentEvent);
-        if (skipEvent !== `Skip ${eventName}`) {
+        if (skipEvent !== t('Skip {name}', { name: t(eventName ?? '') })) {
           debounce(
             'skip',
             () => {
               setShowSkipEvent(false);
-              setPreviousSkipEvent(`Skip ${eventName}`);
+              setPreviousSkipEvent(t('Skip {name}', { name: t(eventName ?? '') }));
             },
             5000,
           );
         }
 
         setShowSkipEvent(true);
-        setSkipEvent(`Skip ${eventName}`);
+        setSkipEvent(t('Skip {name}', { name: t(eventName ?? '') }));
       } else {
         setShowSkipEvent(false);
       }
@@ -694,7 +736,7 @@ const VideoPlayer: React.FC<{
         'skip',
         () => {
           setShowSkipEvent(false);
-          setPreviousSkipEvent(`Skip ${eventName}`);
+          setPreviousSkipEvent(t('Skip {name}', { name: t(eventName ?? '') }));
         },
         5000,
       );
@@ -719,7 +761,7 @@ const VideoPlayer: React.FC<{
       updateCurrentProgress((currentTime ?? 0) > (duration ?? 0) * 0.85);
 
     ipcRenderer.send('update-presence', {
-      details: `🌸 Watch anime without ads.`,
+      details: t('🌸 Watch anime without ads.'),
       state: getRandomDiscordPhrase(),
       startTimestamp: Date.now(),
       largeImageKey: 'icon',
@@ -728,7 +770,7 @@ const VideoPlayer: React.FC<{
       instance: true,
       buttons: [
         {
-          label: 'Download app',
+          label: t('Download app'),
           url: 'https://github.com/akuse-app/akuse/releases/latest',
         },
       ],
@@ -836,8 +878,9 @@ const VideoPlayer: React.FC<{
       getSkipEvents(episodeToPlay, video);
       setEpisodeTitle(
         episodes
-          ? (episodes[episodeToPlay].title?.en ?? `Episode ${episodeToPlay}`)
-          : `Episode ${episodeToPlay}`,
+          ? (episodes[episodeToPlay].title?.en ??
+            t('Episode {n}', { n: episodeToPlay }))
+          : t('Episode {n}', { n: episodeToPlay }),
       );
       setEpisodeDescription(
         episodes ? (episodes[episodeToPlay].summary ?? '') : '',
@@ -859,7 +902,7 @@ const VideoPlayer: React.FC<{
 
     const source = await getSourceFromProvider(providerAnimeId!, episodeToPlay);
     if (!source) {
-      toast(`Source not found.`, {
+      toast(t('Source not found.'), {
         style: {
           color: style.getPropertyValue('--font-2'),
           backgroundColor: style.getPropertyValue('--color-3'),
@@ -918,7 +961,7 @@ const VideoPlayer: React.FC<{
         >
           <div className="pause-info">
             <div className="content">
-              <h1 className="you-are-watching">You are watching</h1>
+              <h1 className="you-are-watching">{t('You are watching')}</h1>
               <h1 id="pause-info-anime-title">
                 {listAnime.media.title?.english}
               </h1>

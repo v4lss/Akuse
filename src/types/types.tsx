@@ -7,6 +7,8 @@ export type EpisodeInfo = {
   airdate?: string
   length?: string | number
   episodeNumber?: number
+  /** season (TheTVDB numbering) */
+  seasonNumber?: number
   episode?: string
 };
 

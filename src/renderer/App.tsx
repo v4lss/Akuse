@@ -32,11 +32,13 @@ import AutoUpdateModal from './components/modals/AutoUpdateModal';
 import DonateModal from './components/modals/DonateModal';
 import MainNavbar from './MainNavbar';
 import Tab1 from './tabs/Tab1';
+import { onListChange } from '../modules/listStatus';
 import Tab2 from './tabs/Tab2';
 import Tab3 from './tabs/Tab3';
 import Tab4 from './tabs/Tab4';
 import Tab5 from './tabs/Tab5';
 import WindowControls from './WindowControls';
+import { loadLatinoCatalog } from '../modules/latinoCatalog';
 
 ipcRenderer.on('console-log', (event, toPrint) => {
   console.log(toPrint);
@@ -71,6 +73,8 @@ export default function App() {
 
   useEffect(() => {
     fetchTab1AnimeData();
+    // list of animes in Español Latino (for the "Latino" tag), in background
+    loadLatinoCatalog();
   }, []);
 
   useEffect(() => {
@@ -80,7 +84,10 @@ export default function App() {
   }, []);
 
   const updateRecommended = async (history: ListAnimeData[]) => {
-    const animeData = history[Math.floor(Math.random() * (history.length - 1))];
+    if (!history || history.length === 0) return;
+
+    const animeData = history[Math.floor(Math.random() * history.length)];
+    if (!animeData?.media) return;
 
     if (animeData.media.recommendations === undefined) {
       animeData.media = await getAnimeInfo(animeData.media.id);
@@ -212,6 +219,15 @@ export default function App() {
       console.log('Tab1 error: ' + error);
     }
   };
+
+  // the Library reloads after adding / removing an anime from the list
+  useEffect(
+    () =>
+      onListChange(() => {
+        setTab2Click(false);
+      }),
+    [],
+  );
 
   const fetchTab2AnimeData = async () => {
     try {

@@ -23,6 +23,8 @@ import { ButtonMain } from './Buttons';
 import AnimeModal from './modals/AnimeModal';
 import AutomaticProviderSearchModal from './modals/AutomaticProviderSearchModal';
 import VideoPlayer from './player/VideoPlayer';
+import { getLanguage, t } from '../../modules/i18n';
+import { getSpanishSynopsis } from '../../modules/spanishInfo';
 
 interface SlideProps {
   listAnimeData: ListAnimeData;
@@ -37,6 +39,20 @@ const Slide: React.FC<SlideProps> = ({ listAnimeData, index, isVisible }) => {
   const [showPlayer, setShowPlayer] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [episodesInfo, setEpisodesInfo] = useState<EpisodeInfo[]>();
+  const [spanishSynopsis, setSpanishSynopsis] = useState<string | null>(
+    null,
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    if (getLanguage() === 'es')
+      getSpanishSynopsis(listAnimeData.media).then((synopsis) => {
+        if (!cancelled) setSpanishSynopsis(synopsis);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [listAnimeData.media.id]);
 
   // before player: search provider matching
   const [showAutomaticProviderSerchModal, setShowAutomaticProviderSerchModal] =
@@ -160,12 +176,12 @@ const Slide: React.FC<SlideProps> = ({ listAnimeData, index, isVisible }) => {
               <div className="anime-format">{listAnimeData.media.format}</div>
               <div className="bullet">•</div>
               <div className="anime-year">
-                {capitalizeFirstLetter(listAnimeData.media.season ?? '?')}{' '}
+                {t(capitalizeFirstLetter(listAnimeData.media.season ?? '?'))}{' '}
                 {getParsedSeasonYear(listAnimeData.media)}
               </div>
               <div className="bullet">•</div>
               <div className="anime-episodes">
-                {getAvailableEpisodes(listAnimeData.media)} Episodes
+                {getAvailableEpisodes(listAnimeData.media)} {t('Episodes')}
               </div>
             </div>
             <div className="anime-title">{getTitle(listAnimeData.media)}</div>
@@ -173,20 +189,22 @@ const Slide: React.FC<SlideProps> = ({ listAnimeData, index, isVisible }) => {
               className="anime-description"
               dangerouslySetInnerHTML={{
                 __html: DOMPurify.sanitize(
-                  parseDescription(listAnimeData.media.description ?? ''),
+                  spanishSynopsis
+                    ? spanishSynopsis.replace(/\n/g, '<br>')
+                    : parseDescription(listAnimeData.media.description ?? ''),
                 ),
               }}
             ></div>
             <div className="buttons">
               <ButtonMain
-                text="Watch now"
+                text={t("Watch now")}
                 icon={faPlay}
                 tint="primary"
                 shadow
                 onClick={searchMatch}
               />
               <ButtonMain
-                text="More info"
+                text={t("More info")}
                 icon={faArrowUpRightFromSquare}
                 tint="empty"
                 shadow

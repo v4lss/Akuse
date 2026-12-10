@@ -9,6 +9,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import DOMPurify from 'dompurify';
 import { ipcRenderer } from 'electron';
+import { t } from '../../../modules/i18n';
 
 const modalsRoot = document.getElementById('modals-root');
 
@@ -42,7 +43,7 @@ const AutoUpdateModal: React.FC<{ show: boolean; onClose: () => void }> = ({
         <ModalPageSizeableContent
           width={350}
           closeModal={onClose}
-          title="New update available"
+          title={t("New update available")}
         >
           <div className="auto-update-modal-content">
             <div className="heading">
@@ -51,8 +52,9 @@ const AutoUpdateModal: React.FC<{ show: boolean; onClose: () => void }> = ({
             </div>
 
             <p>
-              A new version of akuse is available. Update and wait for it to
-              finish to download the latest changes.
+              {t(
+                'A new version of akuse is available. Update and wait for it to finish to download the latest changes.',
+              )}
             </p>
 
             <p
@@ -75,7 +77,7 @@ const AutoUpdateModal: React.FC<{ show: boolean; onClose: () => void }> = ({
 
             <div className="download-wrapper">
               <ButtonMain
-                text={'Download'}
+                text={t('Download')}
                 tint="primary"
                 icon={faCloudDownload}
                 onClick={() => {

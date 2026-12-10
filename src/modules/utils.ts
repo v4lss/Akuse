@@ -9,6 +9,7 @@ import {
   RelationType,
   RelationTypes,
 } from '../types/anilistGraphQLTypes';
+import { t } from './i18n';
 
 const MONTHS = {
   '1': 'January',
@@ -19,7 +20,7 @@ const MONTHS = {
   '6': 'June',
   '7': 'July',
   '8': 'August',
-  '9': 'Septempber',
+  '9': 'September',
   '01': 'January',
   '02': 'February',
   '03': 'March',
@@ -28,7 +29,7 @@ const MONTHS = {
   '06': 'June',
   '07': 'July',
   '08': 'August',
-  '09': 'Septempber',
+  '09': 'September',
   '10': 'October',
   '11': 'November',
   '12': 'December',
@@ -54,8 +55,25 @@ const DISCORD_PHRASES: string[] = [
   'Collecting cards in Greed Island.',
 ];
 
+/** season number written in the titles ("Season 2", "2nd Season", "S2"), or null */
+export const getSeasonFromTitles = (media: Media): number | null => {
+  const titles = [
+    media.title?.english,
+    media.title?.romaji,
+    ...(media.synonyms ?? []),
+  ];
+  for (const title of titles) {
+    const match = title?.match(
+      /\bseason (\d+)\b|\b(\d+)(?:st|nd|rd|th) season\b|\bs(\d+)\b|\btemporada (\d+)\b/i,
+    );
+    const season = Number(match?.slice(1).find(Boolean));
+    if (season) return season;
+  }
+  return null;
+};
+
 export const getRandomDiscordPhrase = (): string =>
-  DISCORD_PHRASES[Math.floor(Math.random() * DISCORD_PHRASES.length)];
+  t(DISCORD_PHRASES[Math.floor(Math.random() * DISCORD_PHRASES.length)]);
 
 export const getCacheId = (
   animeSearch: string,
@@ -259,8 +277,8 @@ export const isAnimeAvailable = (animeEntry: Media) => {
   if (!animeEntry.status) return false;
 
   return (
-    getParsedStatus(animeEntry.status) == 'Unreleased' ||
-    getParsedStatus(animeEntry.status) == 'Cancelled'
+    animeEntry.status === 'NOT_YET_RELEASED' ||
+    animeEntry.status === 'CANCELLED'
   );
 };
 
@@ -328,15 +346,15 @@ export const parseDescription = (description: string) =>
 export const getParsedStatus = (status: MediaStatus | undefined) => {
   switch (status) {
     case 'FINISHED':
-      return 'Finished';
+      return t('Finished');
     case 'RELEASING':
-      return 'Releasing';
+      return t('Releasing');
     case 'NOT_YET_RELEASED':
-      return 'Unreleased';
+      return t('Unreleased');
     case 'CANCELLED':
-      return 'Cancelled';
+      return t('Cancelled');
     case 'HIATUS':
-      return 'Discontinued';
+      return t('Discontinued');
     default:
       return '?';
   }
@@ -353,36 +371,36 @@ export const getParsedFormat = (
 ) => {
   switch (format) {
     case 'TV':
-      return 'TV Show';
+      return t('TV Show');
     case 'TV_SHORT':
-      return 'TV Short';
+      return t('TV Short');
     case 'MOVIE':
-      return 'Movie';
+      return t('Movie');
     case 'SPECIAL':
-      return 'Special';
+      return t('Special');
     case 'OVA':
-      return 'OVA';
+      return t('OVA');
     case 'ONA':
-      return 'ONA';
+      return t('ONA');
     case 'MUSIC':
-      return 'Music';
+      return t('Music');
     /* Lazy related */
     case 'SEQUEL':
-      return 'Sequel';
+      return t('Sequel');
     case 'PREQUEL':
-      return 'Prequel';
+      return t('Prequel');
     case 'CHARACTER':
-      return 'Character';
+      return t('Character');
     case 'ALTERNATIVE':
-      return 'Alternative';
+      return t('Alternative');
     case 'SIDE_STORY':
-      return 'Side Story';
+      return t('Side Story');
     case 'PARENT':
-      return 'Parent';
+      return t('Parent');
     case 'SPIN_OFF':
-      return 'Spin Off';
+      return t('Spin Off');
     case 'ADAPTATION':
-      return 'Adaptation';
+      return t('Adaptation');
     default:
       return '?';
   }
@@ -428,7 +446,7 @@ export const isEllipsisActive = (div: HTMLElement) =>
  */
 export const parseAirdate = (airdate: string) =>
   `${airdate.split('-')[2]} ${
-    MONTHS[airdate.split('-')[1] as keyof typeof MONTHS]
+    t(MONTHS[airdate.split('-')[1] as keyof typeof MONTHS])
   } ${airdate.split('-')[0]}`;
 
 /**

@@ -1,48 +1,50 @@
+import { t } from '../modules/i18n';
+
 export const GENRES = [
-  { value: '', label: 'Any' },
-  { value: 'Action', label: 'Action' },
-  { value: 'Adventure', label: 'Adventure' },
-  { value: 'Comedy', label: 'Comedy' },
-  { value: 'Drama', label: 'Drama' },
-  { value: 'Ecchi', label: 'Ecchi' }, // Note: Consider filtering based on user preferences due to mature content
-  { value: 'Fantasy', label: 'Fantasy' },
-  { value: 'Horror', label: 'Horror' },
-  { value: 'Mahou Shoujo', label: 'Mahou Shoujo' }, // Magical Girl
-  { value: 'Mecha', label: 'Mecha' }, // Giant robots
-  { value: 'Music', label: 'Music' },
-  { value: 'Mystery', label: 'Mystery' }, // Misspelled in previous response
-  { value: 'Psychological', label: 'Psychological' },
-  { value: 'Romance', label: 'Romance' },
-  { value: 'Sci-Fi', label: 'Sci-Fi' },
-  { value: 'Slice of Life', label: 'Slice of Life' },
-  { value: 'Sports', label: 'Sports' },
-  { value: 'Supernatural', label: 'Supernatural' },
-  { value: 'Thriller', label: 'Thriller' },
+  { value: '', label: t('Any') },
+  { value: 'Action', label: t('Action') },
+  { value: 'Adventure', label: t('Adventure') },
+  { value: 'Comedy', label: t('Comedy') },
+  { value: 'Drama', label: t('Drama') },
+  { value: 'Ecchi', label: t('Ecchi') }, // Note: Consider filtering based on user preferences due to mature content
+  { value: 'Fantasy', label: t('Fantasy') },
+  { value: 'Horror', label: t('Horror') },
+  { value: 'Mahou Shoujo', label: t('Mahou Shoujo') }, // Magical Girl
+  { value: 'Mecha', label: t('Mecha') }, // Giant robots
+  { value: 'Music', label: t('Music') },
+  { value: 'Mystery', label: t('Mystery') }, // Misspelled in previous response
+  { value: 'Psychological', label: t('Psychological') },
+  { value: 'Romance', label: t('Romance') },
+  { value: 'Sci-Fi', label: t('Sci-Fi') },
+  { value: 'Slice of Life', label: t('Slice of Life') },
+  { value: 'Sports', label: t('Sports') },
+  { value: 'Supernatural', label: t('Supernatural') },
+  { value: 'Thriller', label: t('Thriller') },
 ];
 
 export const SEASONS = [
-  { value: '', label: 'Any' },
-  { value: 'WINTER', label: 'Winter' },
-  { value: 'SPRING', label: 'Spring' },
-  { value: 'SUMMER', label: 'Summer' },
-  { value: 'FALL', label: 'Fall' },
+  { value: '', label: t('Any') },
+  { value: 'WINTER', label: t('Winter') },
+  { value: 'SPRING', label: t('Spring') },
+  { value: 'SUMMER', label: t('Summer') },
+  { value: 'FALL', label: t('Fall') },
 ];
 
 export const FORMATS = [
-  { value: '', label: 'Any' },
-  { value: 'TV', label: 'TV Show' },
-  { value: 'TV_SHORT', label: 'TV Short' },
-  { value: 'MOVIE', label: 'Movie' },
-  { value: 'SPECIAL', label: 'Special' },
-  { value: 'OVA', label: 'OVA' },
-  { value: 'ONA', label: 'ONA' },
-  { value: 'MUSIC', label: 'Music' },
+  { value: '', label: t('Any') },
+  { value: 'TV', label: t('TV Show') },
+  { value: 'TV_SHORT', label: t('TV Short') },
+  { value: 'MOVIE', label: t('Movie') },
+  { value: 'SPECIAL', label: t('Special') },
+  { value: 'OVA', label: t('OVA') },
+  { value: 'ONA', label: t('ONA') },
+  { value: 'MUSIC', label: t('Music') },
 ];
 
 export const SORTS = [
-  { value: '', label: 'Any' },
-  { value: 'START_DATE_DESC', label: 'Release Date' },
-  { value: 'SCORE_DESC', label: 'Score' },
-  { value: 'POPULARITY_DESC', label: 'Popularity' },
-  { value: 'TRENDING_DESC', label: 'Trending' },
+  { value: '', label: t('Any') },
+  { value: 'START_DATE_DESC', label: t('Release Date') },
+  { value: 'SCORE_DESC', label: t('Score') },
+  { value: 'POPULARITY_DESC', label: t('Popularity') },
+  { value: 'TRENDING_DESC', label: t('Trending') },
 ];

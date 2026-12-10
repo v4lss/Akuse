@@ -7,6 +7,7 @@ import AnimeSection from '../components/AnimeSection';
 import Slideshow from '../components/Slideshow';
 import Store from 'electron-store'
 import Heading from '../components/Heading';
+import { t } from '../../modules/i18n';
 
 const STORE = new Store()
 
@@ -40,30 +41,30 @@ const Tab1: React.FC<Tab1Props> = ({
     <div className="body-container  show-tab">
       <div className="main-container lifted">
         <main>
-          {STORE.get('light_mode') as boolean && <Heading text="Discover" />}
+          {STORE.get('light_mode') as boolean && <Heading text={t("Discover")} />}
 
           <Slideshow listAnimeData={trendingAnime} />
 
           <div className="section-container">
             {hasHistory && (
               <AnimeSection
-                title="Continue Watching"
+                title={t("Continue Watching")}
                 animeData={currentListAnime}
               />
             )}
-            <AnimeSection title="Trending Now" animeData={trendingAnime} />
+            <AnimeSection title={t("Trending Now")} animeData={trendingAnime} />
             {hasHistory && recommendedFrom && (
               <AnimeSection
-                title={`Because you watched ${
-                  (recommendedTitle &&
-                  recommendedTitle.length > 58) ?
-                  recommendedTitle.substring(0, 58) + '...' :
-                  recommendedTitle
-                }`}
+                title={t('Because you watched {title}', {
+                  title:
+                    recommendedTitle && recommendedTitle.length > 58
+                      ? recommendedTitle.substring(0, 58) + '...'
+                      : recommendedTitle,
+                })}
                 animeData={recommendedAnime?.slice(0, -1)}
               />
             )}
-            <AnimeSection title="Most Popular" animeData={mostPopularAnime} />
+            <AnimeSection title={t("Most Popular")} animeData={mostPopularAnime} />
             {/* <AnimeSection title="Next Releases" animeData={nextReleasesAnime} /> */}
           </div>
         </main>

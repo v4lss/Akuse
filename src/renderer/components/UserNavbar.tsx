@@ -9,6 +9,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { ipcRenderer } from 'electron';
 import { useContext } from 'react';
 import { AuthContext } from '../App';
+import { t } from '../../modules/i18n';
 
 interface LiProps {
   text: string;
@@ -38,7 +39,7 @@ const UserNavbar: React.FC<UserNavbarProps> = ({ avatar }) => {
     <nav className="user">
       <ul>
         <Li
-          text="Sponsor"
+          text={t("Sponsor")}
           icon={faHeart}
           onClick={() => {
             ipcRenderer.send('open-sponsor-url');
@@ -46,7 +47,7 @@ const UserNavbar: React.FC<UserNavbarProps> = ({ avatar }) => {
           link
         />
         <Li
-          text="Report a bug"
+          text={t("Report a bug")}
           icon={faBug}
           onClick={() => {
             ipcRenderer.send('open-issues-url');
@@ -57,7 +58,7 @@ const UserNavbar: React.FC<UserNavbarProps> = ({ avatar }) => {
           <img src={avatar}></img>
         ) : (
           <Li
-            text="Login"
+            text={t("Login")}
             icon={faRightToBracket}
             onClick={() => {
               ipcRenderer.send('open-login-url');

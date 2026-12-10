@@ -7,6 +7,7 @@ import { ButtonMain } from '../Buttons';
 import { faHeart } from '@fortawesome/free-solid-svg-icons';
 import DOMPurify from 'dompurify';
 import { ipcRenderer } from 'electron';
+import { t } from '../../../modules/i18n';
 
 const modalsRoot = document.getElementById('modals-root');
 
@@ -23,16 +24,17 @@ const DonateModal: React.FC<{ show: boolean; onClose: () => void }> = ({
         <ModalPageSizeableContent
           width={350}
           closeModal={onClose}
-          title="Support this app!"
+          title={t("Support this app!")}
         >
           <div className="donate-modal-content">
             <p>
-              Every contribution is most welcome and supports the development
-              and maintenance of this project.
+              {t(
+                'Every contribution is most welcome and supports the development and maintenance of this project.',
+              )}
             </p>
             <div className="donate-wrapper">
               <ButtonMain
-                text={'Donate'}
+                text={t('Donate')}
                 tint="primary"
                 icon={faHeart}
                 onClick={() => {

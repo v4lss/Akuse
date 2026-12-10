@@ -39,7 +39,25 @@ import {
 } from './AnimeModalElements';
 import AutomaticProviderSearchModal from './AutomaticProviderSearchModal';
 import EpisodesSection from './EpisodesSection';
+import {
+  checkLatinoAvailability,
+  findAvailableSource,
+  isLatinoSelected,
+} from '../../../modules/latinoAvailability';
+import { setLatinoConfirmed } from '../../../modules/latinoCatalog';
+import {
+  DEFAULT_FALLBACK_SOURCE,
+  getActiveSource,
+  getFallbackSource,
+  setFallbackSource,
+  setSourceOverride,
+} from '../../../modules/sourceOverride';
+import { LANGUAGE_OPTIONS } from '../../tabs/Tab4';
+
+const getSourceLabel = (source: string) =>
+  LANGUAGE_OPTIONS.find((option) => option.value === source)?.label ?? source;
 import { ModalPage, ModalPageShadow } from './Modal';
+import { t } from '../../../modules/i18n';
 
 const modalsRoot = document.getElementById('modals-root');
 const STORE = new Store();
@@ -174,7 +192,7 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
     if (!onScreen) return;
     try {
       if (show && trailerRef.current && canRePlayTrailer)
-        trailerRef.current.play();
+        trailerRef.current.play().catch(() => {});
       setTrailerVolumeOn(STORE.get('trailer_volume_on') as boolean);
     } catch (error) {
       console.log(error);
@@ -260,7 +278,7 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
 
   const handleTrailerLoad = () => {
     try {
-      if (trailerRef.current) trailerRef.current.play();
+      if (trailerRef.current) trailerRef.current.play().catch(() => {});
       setCanRePlayTrailer(true);
     } catch (error) {
       console.log(error);
@@ -281,6 +299,75 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
     }
   };
 
+  // with the "Latino" source, check that a Latin Spanish version exists
+  const [latinoStatus, setLatinoStatus] = useState<
+    'checking' | 'available' | 'unavailable' | null
+  >(null);
+
+  // true when the anime exists in Latin Spanish (only some episodes missing)
+  const [latinoHasEpisodes, setLatinoHasEpisodes] = useState(false);
+
+  // language used for this anime when it has no Latin Spanish version
+  const [fallbackSource, setFallbackSourceState] = useState<string>(
+    getFallbackSource(),
+  );
+
+  const applyLanguage = (source: string, remember: boolean = true) => {
+    setFallbackSourceState(source);
+    if (source === 'LATINO') {
+      // back to Latin Spanish (e.g. only one episode was missing)
+      setSourceOverride(null);
+      return;
+    }
+    setSourceOverride(source);
+    if (remember) setFallbackSource(source);
+    setLatinoStatus('unavailable');
+  };
+
+  useEffect(() => {
+    if (!show) return;
+
+    setSourceOverride(null);
+    if (
+      !isLatinoSelected() ||
+      listAnimeData.media.status === 'NOT_YET_RELEASED'
+    ) {
+      setLatinoStatus(null);
+      return;
+    }
+
+    let cancelled = false;
+    setLatinoStatus('checking');
+    (async () => {
+      const available = await checkLatinoAvailability(listAnimeData);
+      // remember it for the "Latino" tag on the cards
+      if (available) setLatinoConfirmed(listAnimeData.media.id!, true);
+      if (cancelled) return;
+      setLatinoHasEpisodes(available);
+      if (available) {
+        setLatinoStatus('available');
+        return;
+      }
+
+      // no Latin Spanish: use the first language that has this anime
+      const candidates = [
+        getFallbackSource(),
+        DEFAULT_FALLBACK_SOURCE,
+        ...LANGUAGE_OPTIONS.map((option) => option.value),
+      ].filter(
+        (source, index, all) =>
+          source !== 'LATINO' && all.indexOf(source) === index,
+      );
+      const source = await findAvailableSource(listAnimeData, candidates);
+      if (cancelled) return;
+      applyLanguage(source ?? getFallbackSource(), !source);
+    })();
+    return () => {
+      cancelled = true;
+      setSourceOverride(null);
+    };
+  }, [show, listAnimeData.media.id]);
+
   // automatic anilist-provider matching search
   const searchMatch = async (episode: number) => {
     setAnimeEpisodeNumber(episode);
@@ -296,8 +383,31 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
     await getSourceFromProvider(provAnimeId, animeEpisodeNumber).then((video) => {
       if (!video) {
         setLoading(false);
+        setShowPlayer(false);
+        if (getActiveSource() === 'LATINO') {
+          // this episode has no Latin Spanish version: switch language
+          applyLanguage(getFallbackSource());
+          toast(
+            t('Episode {n} is not in Latin Spanish: playing it in {source}.', {
+              n: animeEpisodeNumber,
+              source: getSourceLabel(getFallbackSource()),
+            }),
+            { duration: 5000 },
+          );
+          setShowAutomaticProviderSerchModal(true);
+          return;
+        }
+        toast.error(
+          t('Episode {n} was not found in this source.', {
+            n: animeEpisodeNumber,
+          }),
+          { duration: 6000 },
+        );
         return;
       }
+      // it plays in Latin Spanish: the card gets the "Latino" tag
+      if (getActiveSource() === 'LATINO')
+        setLatinoConfirmed(listAnimeData.media.id!, true);
       setPlayerISource(video);
       setProviderAnimeId(provAnimeId)
     })
@@ -361,7 +471,35 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
                 localProgress={localProgress}
                 onPlay={searchMatch}
                 loading={false} // loading disabled
+                unavailableText={
+                  latinoStatus === 'checking'
+                    ? t('Checking Latin Spanish...')
+                    : undefined
+                }
               />
+
+              {latinoStatus === 'unavailable' && (
+                <div className="language-fallback">
+                  <span>
+                    {latinoHasEpisodes
+                      ? t('Language:')
+                      : t('No Latin Spanish version. Watch in:')}
+                  </span>
+                  <select
+                    value={fallbackSource}
+                    onChange={(event) => applyLanguage(event.target.value)}
+                  >
+                    {LANGUAGE_OPTIONS.filter(
+                      (option) =>
+                        option.value !== 'LATINO' || latinoHasEpisodes,
+                    ).map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               {canRePlayTrailer && (
                 <div className="trailer-volume show-trailer">
@@ -369,7 +507,7 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
                     icon={trailerVolumeOn ? faVolumeHigh : faVolumeXmark}
                     tint="empty"
                     shadow
-                    tooltipText={trailerVolumeOn ? 'Volume off' : 'Volume on'}
+                    tooltipText={trailerVolumeOn ? t('Volume off') : t('Volume on')}
                     onClick={toggleTrailerVolume}
                   />
                 </div>
@@ -404,6 +542,14 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
                     className="banner show-opacity"
                     alt="Banner"
                   />
+                ) : episodesInfoHasFetched &&
+                  listAnimeData.media.coverImage?.extraLarge ? (
+                  // no banner: use the blurred cover instead of a blank box
+                  <img
+                    src={listAnimeData.media.coverImage.extraLarge}
+                    className="banner banner-from-cover show-opacity"
+                    alt="Banner"
+                  />
                 ) : null}
               </div>
             </div>
@@ -419,7 +565,7 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
                         icon={faCircleExclamation}
                         style={{ marginRight: 7 }}
                       />
-                      Adults
+                      {t("Adults")}
                     </li>
                   )}
                   <li style={{ color: '#e5a639' }}>
@@ -445,9 +591,9 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
               </div>
               <div className="right">
                 <p className="additional-info">
-                  {'Released on: '}
+                  {t('Released on: ')}
                   <span>
-                    {capitalizeFirstLetter(listAnimeData.media.season ?? '?')}{' '}
+                    {t(capitalizeFirstLetter(listAnimeData.media.season ?? '?'))}{' '}
                     {getParsedSeasonYear(listAnimeData.media)}
                   </span>
                 </p>
@@ -475,11 +621,11 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
                 }}
                 options={[
                   {
-                    label: 'Related',
+                    label: t("Related"),
                     value: relatedAnime === undefined ? [] : relatedAnime,
                   },
                   {
-                    label: 'Recommended',
+                    label: t("Recommended"),
                     value:
                       recommendedAnime === undefined ? [] : recommendedAnime,
                   },

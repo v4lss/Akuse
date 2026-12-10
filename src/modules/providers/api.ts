@@ -12,11 +12,14 @@ import HiAnimeAPI from './hianime';
 import AniPlayAPI from './aniplay';
 import axios from 'axios';
 import AnimeParadiseAPI from './animeparadise';
+import AnimeAV1API from './animeav1';
+import LatinoAPI from './latino';
+import { getActiveSource } from '../sourceOverride';
 
 const STORE = new Store();
 
 export const searchInProvider = async (query: string) => {
-  const lang = (await STORE.get('source_flag')) as string;
+  const lang = getActiveSource();
   const dubbed = (await STORE.get('dubbed')) as boolean;
 
   switch (lang) {
@@ -52,6 +55,14 @@ export const searchInProvider = async (query: string) => {
       const api = new AnimeUnityApi();
       return await api.searchInProvider(query, dubbed);
     }
+    case 'LATINO': {
+      const api = new LatinoAPI();
+      return await api.searchInProvider(query);
+    }
+    case 'ANIMEAV1_SUB': {
+      const api = new AnimeAV1API();
+      return await api.searchInProvider(query);
+    }
   }
 
   return null;
@@ -60,8 +71,9 @@ export const searchInProvider = async (query: string) => {
 export const searchAutomaticMatchInProvider = async (
   listAnimeData: ListAnimeData,
   episode: number,
+  source: string = getActiveSource(),
 ) => {
-  const lang = (await STORE.get('source_flag')) as string;
+  const lang = source;
   const dubbed = (await STORE.get('dubbed')) as boolean;
 
   // build custom titles
@@ -146,6 +158,25 @@ export const searchAutomaticMatchInProvider = async (
         listAnimeData.media.startDate?.year ?? 0,
       );
     }
+    case 'LATINO': {
+      const api = new LatinoAPI();
+      return await api.searchMatchInProvider(
+        animeTitles,
+        customTitle ? customTitle.index : 0,
+        listAnimeData.media.startDate?.year ?? 0,
+        listAnimeData.media.idMal,
+        listAnimeData.media.format === 'MOVIE',
+      );
+    }
+    case 'ANIMEAV1_SUB': {
+      const api = new AnimeAV1API();
+      return await api.searchMatchInProvider(
+        animeTitles,
+        customTitle ? customTitle.index : 0,
+        listAnimeData.media.startDate?.year ?? 0,
+        listAnimeData.media.idMal,
+      );
+    }
   }
 
   return null;
@@ -154,8 +185,9 @@ export const searchAutomaticMatchInProvider = async (
 export const getSourceFromProvider = async (
   providerAnimeId: string,
   episode: number,
+  sourceFlag: string = getActiveSource(),
 ) => {
-  const lang = (await STORE.get('source_flag')) as string;
+  const lang = sourceFlag;
   const dubbed = (await STORE.get('dubbed')) as boolean;
 
   switch (lang) {
@@ -225,6 +257,14 @@ export const getSourceFromProvider = async (
       const source = await api.getEpisodeSource(providerAnimeId, episode);
 
       return source;
+    }
+    case 'LATINO': {
+      const api = new LatinoAPI();
+      return await api.getEpisodeSource(providerAnimeId, episode);
+    }
+    case 'ANIMEAV1_SUB': {
+      const api = new AnimeAV1API();
+      return await api.getEpisodeSource(providerAnimeId, episode, 'SUB');
     }
   }
 

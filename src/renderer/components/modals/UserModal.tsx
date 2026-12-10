@@ -6,6 +6,7 @@ import { ButtonMain } from '../Buttons';
 import { faRightToBracket } from '@fortawesome/free-solid-svg-icons';
 import { ipcRenderer } from 'electron';
 import { useRef } from 'react';
+import { t } from '../../../modules/i18n';
 
 const modalsRoot = document.getElementById('modals-root');
 
@@ -22,13 +23,13 @@ const UserModal: React.FC<{ show: boolean; onClose: () => void }> = ({
         <ModalPageSizeableContent
           width={300}
           closeModal={onClose}
-          title="Log Out"
+          title={t("Log Out")}
         >
-          Are you sure you want to log out?
+          {t("Are you sure you want to log out?")}
           <div className="user-modal-content">
             <div className="log-out-wrapper">
               <ButtonMain
-                text={'Log out'}
+                text={t('Log Out')}
                 tint="primary"
                 icon={faRightToBracket}
                 onClick={() => {

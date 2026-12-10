@@ -128,6 +128,7 @@
 }
 
 .anime-entry .anime-info .episodes {
+  white-space: nowrap;
   display: flex;
   justify-content: end;
   align-items: center;
@@ -139,4 +140,22 @@
   color: var(--font-3);
   font-size: 1rem;
   font-weight: var(--font-weight);
+}
+
+/* "Latino" tag: anime available in Latin Spanish */
+.anime-entry .anime-cover .latino-tag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  padding: 3px 9px;
+  border-radius: 8px;
+  background: rgba(17, 17, 17, 0.75);
+  backdrop-filter: blur(6px);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: var(--font-weight);
+  letter-spacing: 0.3px;
+  box-shadow: inset 3px 0 0 #2ecc71;
+  pointer-events: none;
 }
