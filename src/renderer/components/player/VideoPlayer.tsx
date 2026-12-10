@@ -959,6 +959,8 @@ const VideoPlayer: React.FC<{
   };
 
   const canNextEpisode = (episode: number): boolean => {
+    // a movie has no next episode (its sequel is a separate title)
+    if (listAnime.media.format === 'MOVIE') return false;
     const hasNext = episode !== getAvailableEpisodes(listAnime.media);
 
     if (!hasNext) {
@@ -1068,7 +1070,6 @@ const VideoPlayer: React.FC<{
                   episodesInfo={episodeList}
                   episodeNumber={episodeNumber}
                   subtitleTracks={subtitleTracks}
-                  showNextEpisodeButton={showNextEpisodeButton}
                   showPreviousEpisodeButton={showPreviousEpisodeButton}
                   fullscreen={fullscreen}
                   onSubtitleTrack={setSubtitleTrack}

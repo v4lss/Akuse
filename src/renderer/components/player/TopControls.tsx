@@ -25,7 +25,6 @@ interface TopControlsProps {
   episodeNumber: number;
   episodeTitle: string;
   showPreviousEpisodeButton: boolean;
-  showNextEpisodeButton: boolean;
   fullscreen: boolean;
   subtitleTracks?: ISubtitle[];
   onSubtitleTrack: (track: ISubtitle) => void;
@@ -51,7 +50,6 @@ export const PlayerMenuButtons: React.FC<
   episodesInfo,
   episodeNumber,
   showPreviousEpisodeButton,
-  showNextEpisodeButton,
   fullscreen,
   onFullScreentoggle,
   onPiPToggle,
@@ -105,7 +103,6 @@ export const PlayerMenuButtons: React.FC<
           episodeNumber={episodeNumber}
           episodesInfo={episodesInfo}
           showPreviousEpisodeButton={showPreviousEpisodeButton}
-          showNextEpisodeButton={showNextEpisodeButton}
           onChangeEpisode={onChangeEpisode}
         />
         <button className="b-player" onClick={onPiPToggle}>

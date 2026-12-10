@@ -1,6 +1,5 @@
 import {
   faBackward,
-  faForward,
   faLayerGroup,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -64,7 +63,6 @@ const VideoEpisodesChange: React.FC<{
   episodeNumber: number;
   episodesInfo?: EpisodeInfo[];
   showPreviousEpisodeButton: boolean;
-  showNextEpisodeButton: boolean;
   onChangeEpisode: (
     episode: number,
     reloadAtPreviousTime?: boolean,
@@ -76,7 +74,6 @@ const VideoEpisodesChange: React.FC<{
   episodeNumber,
   episodesInfo,
   showPreviousEpisodeButton,
-  showNextEpisodeButton,
   onChangeEpisode,
 }) => {
   const [openEpisode, setOpenEpisode] = useState<number | null>(null);
@@ -130,17 +127,6 @@ const VideoEpisodesChange: React.FC<{
           <div className="tooltip">
             <FontAwesomeIcon className="i" icon={faBackward} />
             <div className="tooltip-text">{t('Previous Episode')}</div>
-          </div>
-        </button>
-      )}
-      {showNextEpisodeButton && (
-        <button
-          className="b-player next show-next-episode-btn"
-          onClick={() => onChangeEpisode(episodeNumber + 1)}
-        >
-          <div className="tooltip">
-            <FontAwesomeIcon className="i" icon={faForward} />
-            <div className="tooltip-text">{t('Next Episode')}</div>
           </div>
         </button>
       )}
