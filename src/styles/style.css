@@ -543,10 +543,12 @@ main .entries-container .anime-entry {
 }
 
 /* options: one panel, rows split by hairlines instead of separate boxes */
+/* centered in the space beside the section list, same in every section */
 .settings-page .right {
   flex: 1;
   min-width: 0;
   max-width: 900px;
+  margin: 0 auto;
 }
 
 .settings-page .right h2 {
