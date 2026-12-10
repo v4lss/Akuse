@@ -141,7 +141,7 @@ const MainNavbar: React.FC<{ avatar?: string }> = ({ avatar }) => {
             }}
           />
         )}
-        {(isAppImage || !isPackaged) && !logged && (
+        {!logged && (
           <>
             <AuthCodeModal
               show={showAuthCodeModal}

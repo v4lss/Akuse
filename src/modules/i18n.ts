@@ -35,6 +35,12 @@ const ES: Record<string, string> = {
   'Log-In': 'Iniciar sesión',
   Login: 'Iniciar sesión',
   'Insert auth code': 'Insertar código',
+  'Paste your AniList token': 'Pega tu token de AniList',
+  'Accept on the AniList page that just opened, copy the token it shows and paste it here.':
+    'Acepta en la página de AniList que se acaba de abrir, copia el token que aparece y pégalo aquí.',
+  'AniList token...': 'Token de AniList...',
+  'Login failed': 'No se pudo iniciar sesión',
+  'The AniList token is not valid.': 'El token de AniList no es válido.',
   Sponsor: 'Apoyar',
   'Report a bug': 'Reportar un error',
 

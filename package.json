@@ -277,7 +277,12 @@
     },
     "extraResources": [
       "./assets/**"
-    ]
+    ],
+    "publish": {
+      "provider": "github",
+      "owner": "v4lss",
+      "repo": "Akuse"
+    }
   },
   "collective": {
     "url": "https://opencollective.com/electron-react-boilerplate-594"

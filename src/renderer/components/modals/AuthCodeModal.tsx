@@ -30,16 +30,16 @@ const AuthCodeModal: React.FC<{ show: boolean; onClose: () => void }> = ({
         <ModalPageSizeableContent
           width={400}
           closeModal={onClose}
-          title={t("Insert authentication code")}
+          title={t("Paste your AniList token")}
         >
           <div className="auth-code-modal-content">
             {t(
-              "Whether you're using an AppImage or you're in a Development environment, paste here your authentication code to log-in.",
+              'Accept on the AniList page that just opened, copy the token it shows and paste it here.',
             )}
             <input
               type="text"
               id="search-page-filter-title"
-              placeholder={t("Authorization Code..")}
+              placeholder={t("AniList token...")}
               value={code}
               onChange={handleCodeChange}
             />

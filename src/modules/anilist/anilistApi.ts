@@ -9,13 +9,10 @@ import {
   TrendingAnime,
 } from '../../types/anilistAPITypes';
 import { AiringPage, AiringSchedule, Media, MediaListStatus} from '../../types/anilistGraphQLTypes';
-import { ClientData } from '../../types/types';
-import { clientData } from '../clientData';
 import isAppImage from '../packaging/isAppImage';
 import { getOptions, makeRequest } from '../requests';
 
 const STORE: any = new Store();
-const CLIENT_DATA: ClientData = clientData;
 const PAGES: number = 20;
 const METHOD: string = 'POST';
 const GRAPH_QL_URL: string = 'https://graphql.anilist.co';
@@ -243,30 +240,6 @@ export const LIGHT_MEDIA_DATA = MEDIA_DATA.slice(
 
 const filterAdultMedia = (media?: Media) =>
   media && !media.isAdult;
-
-/**
- * Retrieves the access token for the api
- *
- * @param {*} code
- * @returns access token
- */
-export const getAccessToken = async (code: string): Promise<string> => {
-  const url = 'https://anilist.co/api/v2/oauth/token';
-
-  const data = {
-    grant_type: 'authorization_code',
-    client_id: CLIENT_DATA.clientId,
-    client_secret: CLIENT_DATA.clientSecret,
-    redirect_uri:
-      isAppImage || !app.isPackaged
-        ? 'https://anilist.co/api/v2/oauth/pin'
-        : clientData.redirectUri,
-    code: code,
-  };
-
-  const respData = await makeRequest(METHOD, url, HEADERS, data);
-  return respData.access_token;
-};
 
 /**
  * Gets the anilist viewer (user) id

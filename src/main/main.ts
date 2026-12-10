@@ -4,9 +4,8 @@ import { autoUpdater } from 'electron-updater';
 import path from 'path';
 const DiscordRPC = require('discord-rpc');
 import { OPEN_NEW_ISSUE_URL, SPONSOR_URL } from '../constants/utils';
-import { getAccessToken } from '../modules/anilist/anilistApi';
+import axios from 'axios';
 import { clientData } from '../modules/clientData';
-import isAppImage from '../modules/packaging/isAppImage';
 import MenuBuilder from './menu';
 import { resolveHtmlPath } from './util';
 import { OS } from '../modules/os';
@@ -17,7 +16,9 @@ const STORE = new Store();
 
 app.commandLine.appendSwitch('disable-features', 'OutOfBlinkCors');
 
-const authUrl = `https://anilist.co/api/v2/oauth/authorize?client_id=${clientData.clientId}&redirect_uri=${isAppImage || !app.isPackaged ? 'https://anilist.co/api/v2/oauth/pin' : clientData.redirectUri}&response_type=code`;
+// implicit grant: AniList gives the access token directly (shown on its
+// pin page, or in the akuse:// link), so no client secret is shipped
+const authUrl = `https://anilist.co/api/v2/oauth/authorize?client_id=${clientData.clientId}&response_type=token`;
 autoUpdater.autoDownload = false;
 autoUpdater.autoInstallOnAppQuit = true;
 autoUpdater.autoRunAppAfterInstall = true;
@@ -228,11 +229,8 @@ if (!gotTheLock) {
     }
 
     try {
-      let code = commandLine
-        .find((el) => el.includes('?code='))
-        ?.split('?code=')[1];
-
-      await handleLogin(code);
+      const link = commandLine.find((el) => el.includes('access_token='));
+      if (link) await handleLogin(link);
 
       if (mainWindow) {
         mainWindow.reload();
@@ -251,18 +249,14 @@ app.on('open-url', async (event, url) => {
   }
 
   try {
-    let code = url;
-
-    if (code.includes('?code=')) {
-      code = code.split('?code=')[1];
-
-      await handleLogin(code);
+    if (url.includes('access_token=')) {
+      await handleLogin(url);
 
       if (mainWindow) {
         mainWindow.reload();
       }
     } else {
-      throw new Error('Login code not found in deep link url');
+      throw new Error('Access token not found in deep link url');
     }
   } catch (error: any) {
     // the commandLine is array of strings in which last element is deep link url
@@ -274,13 +268,26 @@ app.on('open-url', async (event, url) => {
   }
 });
 
-async function handleLogin(code: any) {
+/** accepts the token itself, or a link / text containing access_token= */
+async function handleLogin(input: any) {
   try {
-    const token = await getAccessToken(code);
+    const text = String(input ?? '').trim();
+    const token = text.match(/access_token=([^&\s]+)/)?.[1] ?? text;
+    if (!token) throw new Error('empty token');
+
+    // check it before saving: AniList answers who the token belongs to
+    const response = await axios.post(
+      'https://graphql.anilist.co',
+      { query: '{ Viewer { id } }' },
+      { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 },
+    );
+    if (!response.data?.data?.Viewer?.id) throw new Error('invalid token');
+
     STORE.set('access_token', token);
     STORE.set('logged', true);
   } catch (error: any) {
     console.log('login failed with error: ' + error.message);
+    dialog.showErrorBox(t('Login failed'), t('The AniList token is not valid.'));
   }
 }
 

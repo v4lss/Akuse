@@ -15,5 +15,6 @@ export type EpisodeInfo = {
 export type ClientData = {
   clientId: number;
   redirectUri: string;
-  clientSecret: string;
+  /** not needed: login uses AniList's implicit grant (no secret) */
+  clientSecret?: string;
 };
