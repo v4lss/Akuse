@@ -1094,6 +1094,14 @@ const VideoPlayer: React.FC<{
             onSeeked={sendPresence}
             onLoadedMetadata={sendPresence}
             onEnded={handleVideoEnd}
+            onError={() => {
+              // the source gave a link to a file that no longer exists
+              onChangeLoading(false);
+              toast.error(
+                t('This video could not be loaded. Try the other language.'),
+                { duration: 6000 },
+              );
+            }}
             crossOrigin="anonymous"
           ></video>
         </div>

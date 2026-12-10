@@ -24,10 +24,63 @@ export const extractMp4Upload = async (
   }
 };
 
-/** Pixeldrain: public file API, https://pixeldrain.com/u/<id> -> /api/file/<id> */
-export const extractPixeldrain = (url: string): string | null => {
+/**
+ * Voe hides its sources in a JSON string encoded as: base64(reverse(shift+3(
+ * base64(json)))), with filler marks added and ROT13 applied on top.
+ */
+export const decodeVoe = (encoded: string): any => {
+  const rot13 = encoded.replace(/[a-zA-Z]/g, (c) => {
+    const base = c <= 'Z' ? 65 : 97;
+    return String.fromCharCode(((c.charCodeAt(0) - base + 13) % 26) + base);
+  });
+  const clean = rot13.replace(/@\$|\^\^|~@|%\?|\*~|!!|#&/g, '');
+  const shifted = Array.from(atob(clean), (c) =>
+    String.fromCharCode(c.charCodeAt(0) - 3),
+  ).join('');
+  const bytes = Uint8Array.from(atob(shifted.split('').reverse().join('')), (c) =>
+    c.charCodeAt(0),
+  );
+  return JSON.parse(new TextDecoder().decode(bytes));
+};
+
+/** Voe: the embed redirects to a mirror domain whose page has the sources */
+export const extractVoe = async (
+  embedUrl: string,
+): Promise<{ url: string; isM3U8: boolean } | null> => {
+  try {
+    const get = async (url: string) =>
+      String((await axios.get(url, { timeout: 15000, responseType: 'text' })).data);
+    let html = await get(embedUrl);
+    const mirror = html.match(/window\.location\.href\s*=\s*'([^']+)'/);
+    if (mirror) html = await get(mirror[1]);
+
+    const payload = html.match(
+      /<script type="application\/json">\s*(\[[\s\S]*?\])\s*<\/script>/,
+    );
+    if (!payload) return null;
+    const data = decodeVoe(JSON.parse(payload[1])[0]);
+    // the direct .mp4 allows seeking through the proxy; HLS as backup
+    if (data.direct_access_url) return { url: data.direct_access_url, isM3U8: false };
+    if (data.source) return { url: data.source, isM3U8: true };
+    return null;
+  } catch (error) {
+    console.log('Voe extraction failed', error);
+    return null;
+  }
+};
+
+/**
+ * Pixeldrain: public file API, https://pixeldrain.com/u/<id> -> /api/file/<id>.
+ * Deleted files stay linked on the sites, so the file is checked first.
+ */
+export const extractPixeldrain = async (url: string): Promise<string | null> => {
   const match = url.match(/pixeldrain\.com\/(?:u|api\/file)\/([A-Za-z0-9]+)/);
-  return match ? `https://pixeldrain.com/api/file/${match[1]}` : null;
+  if (!match) return null;
+  const file = `https://pixeldrain.com/api/file/${match[1]}`;
+  const exists = await axios
+    .get(`${file}/info`, { timeout: 10000 })
+    .then(() => true, () => false);
+  return exists ? file : null;
 };
 
 /** Dean Edwards' "packer": eval(function(p,a,c,k,e,d){...}('...',a,c,'...'.split('|'))) */

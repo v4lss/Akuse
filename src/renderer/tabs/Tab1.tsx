@@ -13,44 +13,38 @@ import { animeDataToListAnimeData } from '../../modules/utils';
 
 const STORE = new Store()
 
-type AdultRows = { trending: ListAnimeData[]; popular: ListAnimeData[] };
+type Rows = { trending: ListAnimeData[]; popular: ListAnimeData[] };
 // fetched once per session, reused when coming back to the tab
-let adultRowsCache: Promise<AdultRows> | null = null;
+const rowsCache = new Map<string, Promise<Rows>>();
 
-const fetchAdultRows = (): Promise<AdultRows> => {
-  if (!adultRowsCache) {
+/** trending and most popular anime matching an AniList filter */
+const fetchRows = (filter: string): Promise<Rows> => {
+  if (!rowsCache.has(filter)) {
     const row = async (sort: string) =>
       animeDataToListAnimeData(
-        await searchFilteredAnime(
-          `genre: "Hentai", isAdult: true, sort: ${sort}, type: ANIME`,
-          null,
-        ),
+        await searchFilteredAnime(`${filter}, sort: ${sort}, type: ANIME`, null),
       ).slice(0, 20);
-    adultRowsCache = Promise.all([
-      row('TRENDING_DESC'),
-      row('POPULARITY_DESC'),
-    ]).then(([trending, popular]) => ({ trending, popular }));
-    adultRowsCache.catch(() => {
-      adultRowsCache = null;
-    });
+    const rows = Promise.all([row('TRENDING_DESC'), row('POPULARITY_DESC')]).then(
+      ([trending, popular]) => ({ trending, popular }),
+    );
+    rows.catch(() => rowsCache.delete(filter));
+    rowsCache.set(filter, rows);
   }
-  return adultRowsCache;
+  return rowsCache.get(filter)!;
 };
 
-/** hentai rows for the home tab, only when +18 content is enabled */
-const useAdultRows = (): AdultRows | undefined => {
-  const enabled = STORE.get('adult_content') as boolean;
-  const [rows, setRows] = useState<AdultRows>();
+const useRows = (filter: string, enabled = true): Rows | undefined => {
+  const [rows, setRows] = useState<Rows>();
   useEffect(() => {
     if (!enabled) return;
     let alive = true;
-    fetchAdultRows()
+    fetchRows(filter)
       .then((r) => alive && setRows(r))
-      .catch((error) => console.log('Adult rows error: ' + error));
+      .catch((error) => console.log('Home rows error: ' + error));
     return () => {
       alive = false;
     };
-  }, [enabled]);
+  }, [filter, enabled]);
   return enabled ? rows : undefined;
 };
 
@@ -73,7 +67,12 @@ const Tab1: React.FC<Tab1Props> = ({
 }) => {
   // const [fetchedRecommended, setFetchedRecommended] = useState<boolean>(false);
   const hasHistory = useContext(AuthContext);
-  const adultRows = useAdultRows();
+  const movieRows = useRows('format: MOVIE, isAdult: false');
+  // hentai rows only when +18 content is enabled
+  const adultRows = useRows(
+    'genre: "Hentai", isAdult: true',
+    STORE.get('adult_content') as boolean,
+  );
   const recommendedFrom = hasHistory &&
                           recommendedAnime &&
                           recommendedAnime.length > 0 &&
@@ -109,6 +108,18 @@ const Tab1: React.FC<Tab1Props> = ({
               />
             )}
             <AnimeSection title={t("Most Popular")} animeData={mostPopularAnime} />
+            {movieRows && (
+              <>
+                <AnimeSection
+                  title={t('Trending Movies')}
+                  animeData={movieRows.trending}
+                />
+                <AnimeSection
+                  title={t('Most Popular Movies')}
+                  animeData={movieRows.popular}
+                />
+              </>
+            )}
             {adultRows && (
               <>
                 <AnimeSection

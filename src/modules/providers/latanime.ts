@@ -174,7 +174,7 @@ class LatAnimeAPI {
 
       // 2. Pixeldrain
       for (const link of directLinks) {
-        const videoUrl = extractPixeldrain(link);
+        const videoUrl = await extractPixeldrain(link);
         if (videoUrl)
           return {
             sources: [{ url: videoUrl, quality: 'default', isM3U8: false }],

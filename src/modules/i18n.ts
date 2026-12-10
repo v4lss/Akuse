@@ -40,6 +40,8 @@ const ES: Record<string, string> = {
   'Pause': 'Pausar',
   'Play': 'Reproducir',
   'Next episode': 'Siguiente episodio',
+  'Trending Movies': 'Películas en tendencia',
+  'Most Popular Movies': 'Películas más populares',
   'Trending Hentai': 'Hentai en tendencia',
   'Most Popular Hentai': 'Hentai más popular',
   'Paste your AniList token': 'Pega tu token de AniList',
@@ -162,6 +164,8 @@ const ES: Record<string, string> = {
   'Entering the flow state with Rin.': 'Entrando en el flow con Rin.',
   'Planning the perfect move with L.': 'Planeando la jugada perfecta con L.',
   'Collecting cards in Greed Island.': 'Coleccionando cartas en Greed Island.',
+  'This video could not be loaded. Try the other language.':
+    'No se pudo cargar este vídeo. Prueba con el otro idioma.',
   'Episode {n} was not found in this source.':
     'No se encontró el episodio {n} en esta fuente.',
   'Select source': 'Elegir fuente',

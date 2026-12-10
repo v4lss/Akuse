@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-import { extractMp4Upload } from './extractors';
+import { extractMp4Upload, extractVoe } from './extractors';
 
 /**
  * AnimeAV1 (https://animeav1.com) – Spanish anime site with
@@ -206,32 +206,43 @@ class AnimeAV1API {
     variant: AnimeAV1Variant,
   ): Promise<any | null> => {
     try {
-      const data = await fetchPageData(
+      let data = await fetchPageData(
         `/media/${animeId}/${episode}/__data.json`,
       );
+      // some movies are stored as episode 0
+      if (!data?.embeds && episode === 1)
+        data = await fetchPageData(`/media/${animeId}/0/__data.json`);
 
       const embeds: AV1Embed[] = data?.embeds?.[variant] ?? [];
 
       // MP4Upload exposes the direct .mp4 file in its embed page,
       // so it can be played by akuse's own player.
-      const mp4upload = embeds.find((embed) =>
-        embed?.url?.includes(MP4UPLOAD_HOST),
+      // The site also lists broken "embed-undef" links: skip them.
+      const mp4upload = embeds.find(
+        (embed) =>
+          embed?.url?.includes(MP4UPLOAD_HOST) && !embed.url.includes('undef'),
       );
 
-      if (!mp4upload) {
-        console.log(
-          `AnimeAV1: no ${variant} MP4Upload server for ${animeId} episode ${episode}`,
-        );
-        return null;
-      }
+      const videoUrl = mp4upload && (await extractMp4Upload(mp4upload.url));
+      if (videoUrl)
+        return {
+          sources: [{ url: videoUrl, quality: 'default', isM3U8: false }],
+          subtitles: [],
+        };
 
-      const videoUrl = await extractMp4Upload(mp4upload.url);
-      if (!videoUrl) return null;
+      // MP4Upload missing or broken (common on movies): try Voe
+      const voe = embeds.find((embed) => embed?.server === 'Voe' && embed.url);
+      const video = voe && (await extractVoe(voe.url));
+      if (video)
+        return {
+          sources: [{ url: video.url, quality: 'default', isM3U8: video.isM3U8 }],
+          subtitles: [],
+        };
 
-      return {
-        sources: [{ url: videoUrl, quality: 'default', isM3U8: false }],
-        subtitles: [],
-      };
+      console.log(
+        `AnimeAV1: no ${variant} playable server for ${animeId} episode ${episode}`,
+      );
+      return null;
     } catch (error) {
       console.log(error);
       return null;
