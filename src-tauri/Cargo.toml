@@ -1,6 +1,6 @@
 [package]
 name = "akuse"
-version = "1.10.3"
+version = "1.10.4"
 description = "Anime streaming client for PC"
 authors = ["v4lss"]
 license = "GPL-3.0-or-later"
