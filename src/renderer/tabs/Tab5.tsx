@@ -179,32 +179,41 @@ const Tab5: React.FC<Tab5Props> = ({ viewerId }) => {
           <Heading text={t('Weekly Schedule')} />
 
           <div className="schedule-toolbar">
-            <button
-              className="schedule-nav"
-              onClick={() => changeWeek(weekOffset - 1)}
-              title={t('Previous week')}
-            >
-              <FontAwesomeIcon icon={faChevronLeft} />
-            </button>
-            <span className="schedule-week">
-              {weekOffset === 0 ? `${t('This week')} · ` : ''}
-              {weekLabel}
-            </span>
-            <button
-              className="schedule-nav"
-              onClick={() => changeWeek(weekOffset + 1)}
-              title={t('Next week')}
-            >
-              <FontAwesomeIcon icon={faChevronRight} />
-            </button>
+            <div className="schedule-week-nav">
+              <button
+                type="button"
+                className="schedule-nav"
+                onClick={() => changeWeek(weekOffset - 1)}
+                aria-label={t('Previous week')}
+              >
+                <FontAwesomeIcon icon={faChevronLeft} aria-hidden="true" />
+              </button>
+              <span className="schedule-week">{weekLabel}</span>
+              <button
+                type="button"
+                className="schedule-nav"
+                onClick={() => changeWeek(weekOffset + 1)}
+                aria-label={t('Next week')}
+              >
+                <FontAwesomeIcon icon={faChevronRight} aria-hidden="true" />
+              </button>
+            </div>
+            {weekOffset !== 0 && (
+              <button
+                type="button"
+                className="schedule-today"
+                onClick={() => changeWeek(0)}
+              >
+                {t('This week')}
+              </button>
+            )}
 
             {logged && (
               <div className="schedule-filter">
-                <span onClick={() => setOnlyMyList(!onlyMyList)}>
-                  {t('Only my list')}
-                </span>
+                <label htmlFor="schedule-only-my-list">{t('Only my list')}</label>
                 <label className="switch">
                   <input
+                    id="schedule-only-my-list"
                     type="checkbox"
                     checked={onlyMyList}
                     onChange={() => setOnlyMyList(!onlyMyList)}
@@ -218,7 +227,9 @@ const Tab5: React.FC<Tab5Props> = ({ viewerId }) => {
           <div className="schedule-days">
             {days.map((day, index) => (
               <button
+                type="button"
                 key={index}
+                aria-pressed={index === selectedDay}
                 className={`schedule-day${index === selectedDay ? ' active' : ''}${
                   sameDay(day, today) ? ' today' : ''
                 }`}

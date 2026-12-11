@@ -115,6 +115,9 @@ img {
 .body-container {
   width: 100%;
   height: 100%;
+  /* the top padding stays inside the window height: otherwise the
+     page ends below the window and its last rows can't be scrolled to */
+  box-sizing: border-box;
   z-index: 20;
   overflow-x: hidden;
   overflow-y: auto;
@@ -304,15 +307,6 @@ h1 {
   font-weight: 800;
   font-size: 1.5rem;
   margin-bottom: 15px;
-}
-
-section .scrollers {
-  position: absolute;
-  top: 0;
-  right: 0;
-  display: flex;
-  gap: 10px;
-  z-index: 30;
 }
 
 main.search {

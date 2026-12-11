@@ -151,6 +151,7 @@ const VideoPlayer: React.FC<{
     const state = title ? `${label} · ${title}` : label;
 
     presenceRef.current = {
+      watching: true,
       details: t('Watching {title}', {
         title:
           listAnime.media.title?.english ?? listAnime.media.title?.romaji ?? '',

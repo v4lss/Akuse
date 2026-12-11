@@ -26,6 +26,9 @@ pub struct Presence {
     large_image_text: String,
     small_image_key: Option<String>,
     buttons: Vec<Button>,
+    // "Watching": Discord then draws the episode's progress bar
+    #[serde(default)]
+    watching: bool,
 }
 
 pub struct Discord(Mutex<mpsc::Sender<Presence>>);
@@ -70,7 +73,13 @@ fn build(p: &Presence) -> activity::Activity<'_> {
     if let Some(small) = &p.small_image_key {
         assets = assets.small_image(small);
     }
+    let kind = if p.watching {
+        activity::ActivityType::Watching
+    } else {
+        activity::ActivityType::Playing
+    };
     activity::Activity::new()
+        .activity_type(kind)
         .details(&p.details)
         .state(&p.state)
         .timestamps(timestamps)

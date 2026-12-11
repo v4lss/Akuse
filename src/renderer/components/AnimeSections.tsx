@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { ListAnimeData } from '../../types/anilistAPITypes';
 import AnimeEntry from './AnimeEntry';
-import { ButtonCircle } from './Buttons';
+import RowArrows from './RowArrows';
 import Select from './Select';
 
 interface Option {
@@ -39,9 +39,6 @@ const AnimeSections: React.FC<AnimeSectionsProps> = ({
   onClick,
 }) => {
   const animeListWrapperRef = useRef<HTMLDivElement>(null);
-  const animeListRef = useRef<HTMLDivElement>(null);
-  const [enableButtons, setEnableButtons] = useState<boolean>(false);
-  const [showButtons, setShowButtons] = useState<boolean>(false);
 
   const filteredOptions = filterOptions(options);
   const selected = useMemo(
@@ -58,36 +55,6 @@ const AnimeSections: React.FC<AnimeSectionsProps> = ({
     }
   }, [selected]);
 
-  const hideButtons = () => {
-    if (animeListWrapperRef.current && animeListRef.current) {
-      setEnableButtons(
-        !(
-          animeListWrapperRef.current.clientWidth >
-          animeListRef.current.scrollWidth
-        ),
-      );
-    }
-  };
-
-  const handleMouseEnter = () => {
-    setShowButtons(true);
-    hideButtons();
-  };
-  const handleMouseLeave = () => {
-    setShowButtons(false);
-  };
-
-  const scrollLeft = () => {
-    if (animeListWrapperRef.current) {
-      animeListWrapperRef.current.scrollLeft -= 232 * 4;
-    }
-  };
-  const scrollRight = () => {
-    if (animeListWrapperRef.current) {
-      animeListWrapperRef.current.scrollLeft += 232 * 4;
-    }
-  };
-
   const handleSectionSelect = (value: ListAnimeData[]) => {
     // console.log(value);
     setAnimeData(value);
@@ -96,8 +63,6 @@ const AnimeSections: React.FC<AnimeSectionsProps> = ({
 
   return (
     <section
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
       id={`${id.toLowerCase().replace(' ', '-')}-section`}
     >
       <div style={{marginTop: 20}}>
@@ -107,36 +72,15 @@ const AnimeSections: React.FC<AnimeSectionsProps> = ({
           onChange={handleSectionSelect}
           className={`${id}-select`}
         />
-
-        {enableButtons && (
-          <div
-            className={`scrollers ${
-              showButtons ? 'show-opacity' : 'hide-opacity'
-            }`}
-            style={{ top: 20, right: 25 }}
-          >
-            <ButtonCircle
-              icon={faArrowLeftLong}
-              tint="dark"
-              small
-              onClick={scrollLeft}
-            />
-            <ButtonCircle
-              icon={faArrowRightLong}
-              tint="dark"
-              small
-              onClick={scrollRight}
-            />
-          </div>
-        )}
       </div>
       <br />
 
+      <div className="row-frame">
+      <RowArrows wrapperRef={animeListWrapperRef} itemCount={animeData?.length ?? 0} />
       <div className="anime-list-wrapper" ref={animeListWrapperRef}>
         <div
           className="anime-list"
           style={{ marginRight: 25 }}
-          ref={animeListRef}
         >
           {(animeData ?? Array(20).fill(undefined)).map(
             (listAnimeData, index) => (
@@ -148,6 +92,7 @@ const AnimeSections: React.FC<AnimeSectionsProps> = ({
             ),
           )}
         </div>
+      </div>
       </div>
     </section>
   );

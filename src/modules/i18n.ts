@@ -33,6 +33,8 @@ const ES: Record<string, string> = {
   Categories: 'Categorías',
   Profile: 'Perfil',
   'Clear filters': 'Borrar filtros',
+  Previous: 'Anterior',
+  Next: 'Siguiente',
   'Results for "{q}"': 'Resultados para "{q}"',
   Results: 'Resultados',
   'The search could not be completed.': 'No se pudo completar la búsqueda.',

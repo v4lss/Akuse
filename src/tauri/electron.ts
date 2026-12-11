@@ -44,6 +44,7 @@ const setPresence = async (data: any = {}) => {
       largeImageText: data.largeImageText || 'akuse',
       smallImageKey: data.smallImageKey ?? null,
       buttons: data.buttons || [{ label: t('Download akuse'), url: RELEASES_URL }],
+      watching: !!data.watching,
     },
   }).catch(console.error);
 };

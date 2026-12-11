@@ -4,10 +4,9 @@ section .anime-list-wrapper {
   position: relative;
   overflow-x: hidden;
   overflow-y: visible;
-  scroll-snap-type: x mandatory;
-  /* disable if drag n scroll is enabled */
-  scroll-behavior: smooth;
-  /* disable if drag n scroll is enabled */
+  /* the 50px side padding is room for the hover outline only: past
+     that, cards scrolled off the left edge would show as a sliver */
+  clip-path: inset(0 42px 0 42px);
 }
 
 section .anime-list {
