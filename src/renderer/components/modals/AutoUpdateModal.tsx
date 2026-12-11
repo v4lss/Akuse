@@ -7,7 +7,6 @@ import { ButtonMain } from '../Buttons';
 import {
   faCloudDownload,
 } from '@fortawesome/free-solid-svg-icons';
-import DOMPurify from 'dompurify';
 import { ipcRenderer } from 'electron';
 import { t } from '../../../modules/i18n';
 
@@ -20,20 +19,18 @@ const AutoUpdateModal: React.FC<{ show: boolean; onClose: () => void }> = ({
   const modalRef = useRef<HTMLDivElement>(null);
 
   const [version, setVersion] = useState<string>('');
-  const [notes, setNotes] = useState<string>('');
   const [progressMB, setProgressMB] = useState<string>('');
   const [totalMB, setTotalMB] = useState<string>('');
   const [downloadedBarWidth, setDownloadedBarWidth] = useState<string>('0%');
 
   ipcRenderer.on('update-available-info', async (event, info) => {
     setVersion(info.version);
-    setNotes(info.releaseNotes);
   });
 
   ipcRenderer.on('downloading', async (event, info) => {
     setProgressMB(((info.percent * info.total) / 100 / 1024 / 1024).toFixed(2));
     setTotalMB((info.total / 1024 / 1024).toFixed(2));
-    setDownloadedBarWidth(`"${info.percent}%"`);
+    setDownloadedBarWidth(`${info.percent}%`);
   });
 
   return ReactDOM.createPortal(
@@ -57,17 +54,13 @@ const AutoUpdateModal: React.FC<{ show: boolean; onClose: () => void }> = ({
               )}
             </p>
 
-            <p
-              dangerouslySetInnerHTML={{
-                __html: DOMPurify.sanitize(notes),
-              }}
-            />
-
-            <div className="mb">
-              <span>
-                {progressMB} / {totalMB} MB
-              </span>
-            </div>
+            {totalMB && (
+              <div className="mb">
+                <span>
+                  {progressMB} / {totalMB} MB
+                </span>
+              </div>
+            )}
             <div className="progress-bar">
               <div
                 className="downloaded"
