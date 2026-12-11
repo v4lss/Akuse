@@ -84,24 +84,44 @@ const isNewer = (latest: string, current: string) => {
   return false;
 };
 
+/** newest release: tag, notes and its installer */
+const latestRelease = async () => {
+  try {
+    const { data } = await axios.get(LATEST_RELEASE_API, { timeout: 15000 });
+    const installer = data.assets?.find((asset: any) => /-setup\.exe$/i.test(asset.name));
+    return { tag: String(data.tag_name), notes: data.body ?? '', installer: installer?.browser_download_url };
+  } catch (error) {
+    // the API answers 60 requests an hour per address: the releases page
+    // has no such limit and redirects to the newest tag
+    const page = await axios.get(RELEASES_URL, { timeout: 15000, responseType: 'text' });
+    const tag = String(page.request?.responseURL ?? '').match(/\/tag\/(v?\d+\.\d+\.\d+)$/)?.[1];
+    if (!tag) throw error;
+    const version = tag.replace(/^v/, '');
+    return {
+      tag,
+      notes: '',
+      // the name the build gives the installer (scripts/latest-yml.mjs too)
+      installer: `https://github.com/v4lss/Akuse/releases/download/${tag}/akuse_${version}_x64-setup.exe`,
+    };
+  }
+};
+
 const checkForUpdates = async () => {
   if (process.env.NODE_ENV !== 'production') return;
   try {
-    const { data } = await axios.get(LATEST_RELEASE_API, { timeout: 15000 });
+    const release = await latestRelease();
     const current = await getVersion();
-    const installer = data.assets?.find((asset: any) =>
-      /-setup\.exe$/i.test(asset.name),
-    );
-    if (!installer || !isNewer(data.tag_name, current)) return;
+    if (!release.installer || !isNewer(release.tag, current)) return;
 
-    installerUrl = installer.browser_download_url;
+    installerUrl = release.installer;
     emit('auto-update');
     emit('update-available-info', {
-      version: data.tag_name.replace(/^v/, ''),
-      releaseNotes: data.body ?? '',
+      version: release.tag.replace(/^v/, ''),
+      releaseNotes: release.notes,
     });
   } catch (error) {
-    console.log('update check failed', error);
+    const { message, code, response } = (error ?? {}) as any;
+    console.log(`update check failed: ${code ?? ''} ${response?.status ?? ''} ${message ?? error}`);
   }
 };
 
