@@ -266,14 +266,28 @@ const withListEntries = (value: any): any => {
   return value;
 };
 
-const anilistRequest = async (headers: any, options: any) => {
-  if (!isAkuseAccount())
+// AniList allows about 30 requests a minute and waits up to a minute once
+// that is passed: the same query within 10 minutes reuses its answer
+const CACHE_TTL = 10 * 60 * 1000;
+const responseCache = new Map<string, { at: number; data: Promise<any> }>();
+
+const cachedRequest = (headers: any, options: any): Promise<any> => {
+  if (/^\s*mutation/.test(JSON.parse(options).query))
     return makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+  const key = `${headers.Authorization ?? ''}\n${options}`;
+  const hit = responseCache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_TTL) return hit.data;
+  const data = makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+  responseCache.set(key, { at: Date.now(), data });
+  data.catch(() => responseCache.delete(key));
+  return data;
+};
+
+const anilistRequest = async (headers: any, options: any) => {
+  if (!isAkuseAccount()) return cachedRequest(headers, options);
   const { Authorization, ...publicHeaders } = headers;
   await loadList().catch(() => {});
-  return withListEntries(
-    await makeRequest(METHOD, GRAPH_QL_URL, publicHeaders, options),
-  );
+  return withListEntries(await cachedRequest(publicHeaders, options));
 };
 
 /** list entries of an akuse account, with AniList's media data */

@@ -2,7 +2,7 @@ import axios from 'axios';
 import { searchAllTitles } from './parallelSearch';
 import { load } from 'cheerio';
 
-import { extractMp4Upload, extractPixeldrain } from './extractors';
+import { extractMp4Upload, extractPixeldrain, extractVoe } from './extractors';
 
 /**
  * LatAnime (https://latanime.org) – anime in Español Latino
@@ -11,7 +11,7 @@ import { extractMp4Upload, extractPixeldrain } from './extractors';
  *   - /buscar?q=<q>                      -> search results (title, language, year)
  *   - /ver/<slug>-episodio-<n>           -> episode page: servers (base64) + direct links
  *
- * Playback uses MP4Upload (direct .mp4) or Pixeldrain (public file API).
+ * Playback uses MP4Upload (direct .mp4), Pixeldrain (public file API) or Voe.
  */
 
 const BASE_URL = 'https://latanime.org';
@@ -181,6 +181,15 @@ class LatAnimeAPI {
             subtitles: [],
           };
       }
+
+      // 3. Voe (some series only have it besides hosts we can't play)
+      const voe = players.find((url: string) => url.includes('voe.sx'));
+      const video = voe && (await extractVoe(voe));
+      if (video)
+        return {
+          sources: [{ url: video.url, quality: 'default', isM3U8: video.isM3U8 }],
+          subtitles: [],
+        };
 
       console.log(`LatAnime: no playable server for ${animeId} episode ${episode}`);
       return null;

@@ -21,7 +21,12 @@ pub async fn install_update(app: AppHandle, url: String) -> Result<(), String> {
     let path = tauri::async_runtime::spawn_blocking(move || download(&app, &url))
         .await
         .map_err(|e| e.to_string())??;
-    std::process::Command::new(path).spawn().map_err(|e| e.to_string())?;
+    // /UPDATE replaces the files without uninstalling, /P shows only a
+    // progress bar, /R opens Akuse again when it ends
+    std::process::Command::new(path)
+        .args(["/UPDATE", "/P", "/R"])
+        .spawn()
+        .map_err(|e| e.to_string())?;
     std::process::exit(0);
 }
 
