@@ -10,6 +10,15 @@ import {
 import { AiringPage, AiringSchedule, Media, MediaListStatus} from '../../types/anilistGraphQLTypes';
 import isAppImage from '../packaging/isAppImage';
 import { getOptions, makeRequest } from '../requests';
+import {
+  deleteEntry,
+  isAkuseAccount,
+  listEntry,
+  listRows,
+  loadList,
+  saveEntry,
+  viewerInfo,
+} from '../akuseAccount';
 
 const STORE: any = new Store();
 const PAGES: number = 20;
@@ -245,7 +254,62 @@ const filterAdultMedia = (media?: Media) =>
  *
  * @returns viewer id
  */
+// akuse accounts keep the list in Supabase: their list entries go where
+// AniList would put them, and no AniList token is sent
+const withListEntries = (value: any): any => {
+  if (Array.isArray(value)) value.forEach(withListEntries);
+  else if (value && typeof value === 'object') {
+    if ('mediaListEntry' in value && typeof value.id === 'number')
+      value.mediaListEntry = listEntry(value.id);
+    Object.values(value).forEach(withListEntries);
+  }
+  return value;
+};
+
+const anilistRequest = async (headers: any, options: any) => {
+  if (!isAkuseAccount())
+    return makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+  const { Authorization, ...publicHeaders } = headers;
+  await loadList().catch(() => {});
+  return withListEntries(
+    await makeRequest(METHOD, GRAPH_QL_URL, publicHeaders, options),
+  );
+};
+
+/** list entries of an akuse account, with AniList's media data */
+const akuseListEntries = async (statuses: MediaListStatus[]) => {
+  const rows = await listRows(statuses);
+  const media = new Map<number, Media>();
+  for (let i = 0; i < rows.length; i += 50) {
+    const query = `
+          query($ids: [Int]) {
+              Page(page: 1, perPage: 50) {
+                  media(id_in: $ids, type: ANIME) {
+                      ${MEDIA_DATA}
+                  }
+              }
+          }
+      `;
+    const ids = rows.slice(i, i + 50).map((row) => row.media_id);
+    const respData = await anilistRequest(HEADERS, getOptions(query, { ids }));
+    respData.data.Page.media.forEach((item: Media) => media.set(item.id!, item));
+  }
+  return rows
+    .filter((row) => media.has(row.media_id))
+    .map((row) => ({
+      id: row.media_id,
+      mediaId: row.media_id,
+      progress: row.progress,
+      media: media.get(row.media_id)!,
+    }));
+};
+
 export const getViewerId = async (): Promise<number> => {
+  if (isAkuseAccount()) {
+    await loadList();
+    return 1;
+  }
+
   var query = `
           query {
               Viewer {
@@ -261,7 +325,7 @@ export const getViewerId = async (): Promise<number> => {
   };
 
   const options = getOptions(query);
-  const respData = await makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+  const respData = await anilistRequest(headers, options);
 
   return respData.data.Viewer.id;
 };
@@ -273,6 +337,8 @@ export const getViewerId = async (): Promise<number> => {
  * @returns object with viewer info
  */
 export const getViewerInfo = async (viewerId: number | null) => {
+  if (isAkuseAccount()) return viewerInfo();
+
   var query = `
           query($userId : Int) {
               User(id: $userId, sort: ID) {
@@ -299,7 +365,7 @@ export const getViewerInfo = async (viewerId: number | null) => {
   };
 
   const options = getOptions(query, variables);
-  const respData = await makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+  const respData = await anilistRequest(headers, options);
 
   return respData.data.User;
 };
@@ -315,6 +381,8 @@ export const getViewerLists = async (
   viewerId: number,
   ...statuses: MediaListStatus[]
 ): Promise<CurrentListAnime> => {
+  if (isAkuseAccount()) return akuseListEntries(statuses) as any;
+
   var query = `
           query($userId : Int, $statuses: [MediaListStatus]) {
               MediaListCollection(userId : $userId, type: ANIME, status_in: $statuses, sort: UPDATED_TIME_DESC) {
@@ -348,7 +416,7 @@ export const getViewerLists = async (
 
   const options = getOptions(query, variables);
 
-  const respData = await makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+  const respData = await anilistRequest(headers, options);
 
   const lists = respData.data.MediaListCollection.lists.length === 0
   ? []
@@ -368,6 +436,8 @@ export const getViewerList = async (
   viewerId: number,
   status: MediaListStatus,
 ): Promise<CurrentListAnime> => {
+  if (isAkuseAccount()) return akuseListEntries([status]) as any;
+
   var query = `
           query($userId : Int) {
               MediaListCollection(userId : $userId, type: ANIME, status : ${status}, sort: UPDATED_TIME_DESC) {
@@ -399,7 +469,7 @@ export const getViewerList = async (
 
   const options = getOptions(query, variables);
 
-  const respData = await makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+  const respData = await anilistRequest(headers, options);
 
   return respData.data.MediaListCollection.lists.length === 0
     ? []
@@ -431,7 +501,7 @@ export const getFollowingUsers = async (viewerId: any) => {
   };
 
   const options = getOptions(query, variables);
-  const respData = await makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+  const respData = await anilistRequest(headers, options);
 };
 
 const sanitizeString = (input: string) => JSON.stringify(input).slice(1, -1).replace(/[{};`\\"'\!]/g, '');
@@ -469,7 +539,7 @@ export const getAnimesFromTitles = async (titles: string[]) => {
           `;
           try {
             const options = getOptions(query, variables);
-            const respData = await makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+            const respData = await anilistRequest(headers, options);
 
             for (let i = 0; i < query_variables.length; i++) {
                 const id = `anime${i}`;
@@ -522,7 +592,7 @@ export const getAnimeInfo = async (animeId: any): Promise<Media> => {
       };
 
       const options = getOptions(query, variables);
-      const respData = await makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+      const respData = await anilistRequest(headers, options);
 
   return respData.data.Media as Media;
 };
@@ -577,7 +647,7 @@ export const getAiredAnime = async (
   }
 
   const options = getOptions(query);
-  const respData = await makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+  const respData = await anilistRequest(headers, options);
   const pageData = respData.data.Page as AiringPage;
 
   pageData.airingSchedules = pageData.airingSchedules.reverse();
@@ -631,7 +701,7 @@ export const getAiringSchedule = async (
   }
 
   const options = getOptions(query);
-  const respData = await makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+  const respData = await anilistRequest(headers, options);
   const pageData = respData.data.Page as AiringPage;
 
   const adultContent = STORE.get('adult_content') as boolean;
@@ -680,7 +750,7 @@ export const getTrendingAnime = async (
   }
 
   const options = getOptions(query);
-  const respData = await makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+  const respData = await anilistRequest(headers, options);
   return respData.data.Page;
 };
 
@@ -723,7 +793,7 @@ export const getMostPopularAnime = async (
   }
 
   const options = getOptions(query);
-  const respData = await makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+  const respData = await anilistRequest(headers, options);
 
   return respData.data.Page;
 };
@@ -763,7 +833,7 @@ export const getNextReleases = async (viewerId: number | null) => {
   }
 
   const options = getOptions(query);
-  const respData = await makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+  const respData = await anilistRequest(headers, options);
 
   return respData.data.Page;
 };
@@ -808,7 +878,7 @@ export const searchFilteredAnime = async (
   }
 
   const options = getOptions(query);
-  const respData = await makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+  const respData = await anilistRequest(headers, options);
 
   return respData.data.Page;
 };
@@ -835,7 +905,7 @@ export const releasingAnimes = async () => {
       `;
 
   const options = getOptions(query);
-  const respData = await makeRequest(METHOD, GRAPH_QL_URL, HEADERS, options);
+  const respData = await anilistRequest(HEADERS, options);
 
   return respData.data.Page;
 };
@@ -878,7 +948,7 @@ export const getAnimesByGenre = async (genre: any, viewerId: number | null) => {
   }
 
   const options = getOptions(query);
-  const respData = await makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+  const respData = await anilistRequest(headers, options);
 
   return respData.data.Page;
 };
@@ -908,7 +978,7 @@ export const getSearchedAnimes = async (input: any) => {
       `;
 
   const options = getOptions(query);
-  const respData = await makeRequest(METHOD, GRAPH_QL_URL, HEADERS, options);
+  const respData = await anilistRequest(HEADERS, options);
 
   return respData.data.Page.media;
 };
@@ -930,6 +1000,9 @@ export const updateAnimeFromList = async (
   scoreRaw?: any,
   progress?: any,
 ): Promise<number | null> => {
+  if (isAkuseAccount())
+    return saveEntry(Number(mediaId), { status, score: scoreRaw, progress });
+
   try {
     var query = `
           mutation($mediaId: Int${progress ? ', $progress: Int' : ''}${scoreRaw ? ', $scoreRaw: Int' : ''}${status ? ', $status: MediaListStatus' : ''}) {
@@ -954,7 +1027,7 @@ export const updateAnimeFromList = async (
     if (progress !== undefined) variables.progress = progress;
 
     const options = getOptions(query, variables);
-    const respData = await makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+    const respData = await anilistRequest(headers, options);
 
     console.log(
       `Anime list updated (status: ${status},score: ${scoreRaw},progress: ${progress}) for list ${mediaId}`,
@@ -968,6 +1041,8 @@ export const updateAnimeFromList = async (
 };
 
 export const deleteAnimeFromList = async (id: any): Promise<boolean> => {
+  if (isAkuseAccount()) return deleteEntry(Number(id));
+
   try {
     var query = `
           mutation($id: Int){
@@ -990,7 +1065,7 @@ export const deleteAnimeFromList = async (id: any): Promise<boolean> => {
     };
 
     const options = getOptions(query, variables);
-    const respData = await makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+    const respData = await anilistRequest(headers, options);
 
     return respData
   } catch (error) {
@@ -1009,6 +1084,11 @@ export const updateAnimeProgress = async (
   mediaId: number,
   progress: number,
 ) => {
+  if (isAkuseAccount()) {
+    await saveEntry(mediaId, { progress });
+    return;
+  }
+
   var query = `
           mutation($mediaId: Int, $progress: Int) {
               SaveMediaListEntry(mediaId: $mediaId, progress: $progress) {
@@ -1030,7 +1110,7 @@ export const updateAnimeProgress = async (
   };
 
   const options = getOptions(query, variables);
-  await makeRequest(METHOD, GRAPH_QL_URL, headers, options);
+  await anilistRequest(headers, options);
 
   console.log(`Progress updated (${progress}) for anime ${mediaId}`);
 };

@@ -14,6 +14,12 @@ button.bm .primary {
   border-radius: 9999999px;
   transition: var(--transition);
   will-change: transform;
+  /* the label stays on one line: the button grows, never the text out of it */
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 /* CIRCLE BUTTON */

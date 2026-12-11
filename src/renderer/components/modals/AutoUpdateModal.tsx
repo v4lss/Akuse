@@ -53,7 +53,7 @@ const AutoUpdateModal: React.FC<{ show: boolean; onClose: () => void }> = ({
 
             <p>
               {t(
-                'A new version of akuse is available. Update and wait for it to finish to download the latest changes.',
+                'A new version of Akuse is available. Update and wait for it to finish to download the latest changes.',
               )}
             </p>
 

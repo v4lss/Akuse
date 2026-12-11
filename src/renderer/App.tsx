@@ -263,7 +263,11 @@ export default function App() {
           />
           <MemoryRouter>
             {!OS.isMac && <WindowControls />}
-            <MainNavbar avatar={userInfo?.avatar?.medium} />
+            <MainNavbar
+              avatar={userInfo?.avatar?.medium}
+              name={userInfo?.name}
+              onProfileChange={async () => setUserInfo(await getViewerInfo(viewerId))}
+            />
             <Routes>
               <Route
                 path="/"

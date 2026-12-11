@@ -158,7 +158,7 @@ const VideoPlayer: React.FC<{
       }).slice(0, 128),
       state: state.slice(0, 128),
       largeImageKey: listAnime.media.coverImage?.large || 'akuse',
-      largeImageText: listAnime.media.title?.english || 'akuse',
+      largeImageText: listAnime.media.title?.english || 'Akuse',
       smallImageKey: 'icon',
       buttons: [
         {
@@ -812,7 +812,7 @@ const VideoPlayer: React.FC<{
       state: getRandomDiscordPhrase(),
       startTimestamp: Date.now(),
       largeImageKey: 'icon',
-      largeImageText: 'akuse',
+      largeImageText: 'Akuse',
       smallImageKey: undefined,
       instance: true,
       buttons: [

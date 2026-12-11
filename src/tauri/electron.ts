@@ -9,8 +9,8 @@ import { getVersion } from '@tauri-apps/api/app';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import Store from './store';
-import { clientData } from '../modules/clientData';
 import { t } from '../modules/i18n';
+import { logOut } from '../modules/akuseAccount';
 import {
   OPEN_NEW_ISSUE_URL,
   RELEASES_URL,
@@ -25,8 +25,6 @@ const listeners = new Map<string, Set<Listener>>();
 const emit = (channel: string, ...args: any[]) =>
   listeners.get(channel)?.forEach((listener) => listener({ sender: null }, ...args));
 
-// implicit grant: AniList shows the token on its pin page (no client secret)
-const AUTH_URL = `https://anilist.co/api/v2/oauth/authorize?client_id=${clientData.clientId}&response_type=token`;
 const LATEST_RELEASE_API = 'https://api.github.com/repos/v4lss/Akuse/releases/latest';
 
 /* Discord: the texts are built here (they need the app language) */
@@ -43,34 +41,10 @@ const setPresence = async (data: any = {}) => {
       largeImageKey: data.largeImageKey || 'icon',
       largeImageText: data.largeImageText || 'akuse',
       smallImageKey: data.smallImageKey ?? null,
-      buttons: data.buttons || [{ label: t('Download akuse'), url: RELEASES_URL }],
+      buttons: data.buttons || [{ label: t('Download Akuse'), url: RELEASES_URL }],
       watching: !!data.watching,
     },
   }).catch(console.error);
-};
-
-/** accepts the token itself, or a link / text containing access_token= */
-const handleLogin = async (input: unknown) => {
-  try {
-    const text = String(input ?? '').trim();
-    const token = text.match(/access_token=([^&\s]+)/)?.[1] ?? text;
-    if (!token) throw new Error('empty token');
-
-    // check it before saving: AniList answers who the token belongs to
-    const response = await axios.post(
-      'https://graphql.anilist.co',
-      { query: '{ Viewer { id } }' },
-      { headers: { Authorization: `Bearer ${token}` }, timeout: 15000 },
-    );
-    if (!response.data?.data?.Viewer?.id) throw new Error('invalid token');
-
-    STORE.set('access_token', token);
-    STORE.set('logged', true);
-  } catch (error: any) {
-    console.log('login failed with error: ' + error.message);
-    window.alert(`${t('Login failed')}\n${t('The AniList token is not valid.')}`);
-  }
-  window.location.reload();
 };
 
 /* Updates: newest GitHub release vs this version */
@@ -126,15 +100,9 @@ const checkForUpdates = async () => {
 };
 
 const handlers: Record<string, (...args: any[]) => void> = {
-  'open-login-url': () => openUrl(AUTH_URL),
   'open-sponsor-url': () => openUrl(SPONSOR_URL),
   'open-issues-url': () => openUrl(OPEN_NEW_ISSUE_URL),
-  'handle-login': handleLogin,
-  logout: () => {
-    STORE.set('logged', false);
-    STORE.delete('access_token');
-    window.location.reload();
-  },
+  logout: () => logOut(),
   'update-presence': setPresence,
   'language-changed': () => setPresence(),
   'update-section': (...args) => emit('update-section', ...args),
@@ -226,6 +194,10 @@ if (process.env.NODE_ENV === 'production') {
   });
 }
 
-if (STORE.get('logged') !== true) STORE.set('logged', false);
+// AniList logins are gone: older sessions start logged out (local history stays)
+if (STORE.get('account') !== 'akuse') {
+  STORE.set('logged', false);
+  STORE.delete('access_token');
+}
 setPresence();
 setTimeout(checkForUpdates, 3000);

@@ -406,7 +406,7 @@ const Tab4: React.FC<{ viewerId: number | null }> = ({ viewerId }) => {
             </nav>
 
             <div className="version">
-              <p>{`akuse v${require('../../../package.json').version}`}</p>
+              <p>{`Akuse v${require('../../../package.json').version}`}</p>
               <p>{getDetailedOSInfo()}</p>
             </div>
           </div>

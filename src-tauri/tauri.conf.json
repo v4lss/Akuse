@@ -19,7 +19,7 @@
         "font-src": "'self' data: https://fonts.gstatic.com",
         "img-src": "'self' data: blob: https: http:",
         "media-src": "'self' data: blob: https: http:",
-        "connect-src": "'self' ipc: http://ipc.localhost http://akstore.localhost http://127.0.0.1:* https://translate.googleapis.com",
+        "connect-src": "'self' ipc: http://ipc.localhost http://akstore.localhost http://127.0.0.1:* https://translate.googleapis.com https://rhyouglfkvjefllrcrng.supabase.co",
         "worker-src": "'self' blob:",
         "frame-src": "'none'",
         "object-src": "'none'",

@@ -373,7 +373,7 @@ async function setActivity(details?: string, state?: string, startTimestamp?: nu
     instance: instance || false,
     buttons: buttons || [
       {
-        label: t('Download akuse'),
+        label: t('Download Akuse'),
         url: RELEASES_URL,
       },
     ],

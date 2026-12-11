@@ -58,12 +58,9 @@ const ES: Record<string, string> = {
   'Most Popular Movies': 'Películas más populares',
   'Trending Hentai': 'Hentai en tendencia',
   'Most Popular Hentai': 'Hentai más popular',
-  'Paste your AniList token': 'Pega tu token de AniList',
   'Accept on the AniList page that just opened, copy the token it shows and paste it here.':
     'Acepta en la página de AniList que se acaba de abrir, copia el token que aparece y pégalo aquí.',
-  'AniList token...': 'Token de AniList...',
   'Login failed': 'No se pudo iniciar sesión',
-  'The AniList token is not valid.': 'El token de AniList no es válido.',
   Sponsor: 'Apoyar',
   'Report a bug': 'Reportar un error',
 
@@ -139,8 +136,8 @@ const ES: Record<string, string> = {
   'Authorization Code..': 'Código de autorización...',
   "Whether you're using an AppImage or you're in a Development environment, paste here your authentication code to log-in.":
     'Si usas un AppImage o estás en modo desarrollo, pega aquí tu código de autenticación para iniciar sesión.',
-  'A new version of akuse is available. Update and wait for it to finish to download the latest changes.':
-    'Hay una nueva versión de akuse. Actualiza y espera a que termine de descargar los últimos cambios.',
+  'A new version of Akuse is available. Update and wait for it to finish to download the latest changes.':
+    'Hay una nueva versión de Akuse. Actualiza y espera a que termine de descargar los últimos cambios.',
   'Every contribution is most welcome and supports the development and maintenance of this project.':
     'Cualquier aporte es bienvenido y ayuda al desarrollo y mantenimiento de este proyecto.',
   Download: 'Descargar',
@@ -157,7 +154,7 @@ const ES: Record<string, string> = {
     'Idioma preferido (cada serie se puede cambiar)',
   // Discord status
   '🌸 Watch anime without ads.': '🌸 Mira anime sin anuncios.',
-  'Download akuse': 'Descargar akuse',
+  'Download Akuse': 'Descargar Akuse',
   'Download app': 'Descargar app',
   'Watching {title}': 'Viendo {title}',
   'S{season} · Ep. {n}': 'T{season} · Ep. {n}',
@@ -196,6 +193,47 @@ const ES: Record<string, string> = {
   'New update available': 'Nueva actualización disponible',
   'Support this app!': '¡Apoya esta app!',
   'Log Out': 'Cerrar sesión',
+  'Create account': 'Crear cuenta',
+  'Recover password': 'Recuperar contraseña',
+  'New password': 'Nueva contraseña',
+  'Send code': 'Enviar código',
+  'Save password': 'Guardar contraseña',
+  'Code from the email': 'Código del correo',
+  'I forgot my password': 'Olvidé mi contraseña',
+  'Back to log in': 'Volver a iniciar sesión',
+  'If that email has an account, we sent it a code.':
+    'Si ese correo tiene cuenta, le enviamos un código. Revisa también la carpeta de spam.',
+  'Account created. Open the email we sent you, press the button, then log in here.':
+    'Cuenta creada. Abre el correo que te enviamos, toca el botón y luego inicia sesión aquí. Revisa también la carpeta de spam.',
+  'Your email is not confirmed yet. We sent you the email again.':
+    'Tu correo aún no está confirmado. Te enviamos el correo otra vez.',
+  'For security purposes, you can only request this after 60 seconds.':
+    'Espera un minuto antes de pedir otro correo.',
+  'Token has expired or is invalid': 'El código no es válido. Revisa que esté bien escrito o pide uno nuevo.',
+  'New password should be different from the old password.':
+    'La nueva contraseña tiene que ser distinta de la anterior.',
+  'Email rate limit exceeded': 'Se enviaron demasiados correos. Prueba de nuevo en un rato.',
+  'Could not load your profile.': 'No se pudo cargar tu perfil.',
+  'Change photo': 'Cambiar foto',
+  'Uploading...': 'Subiendo...',
+  'Photo updated.': 'Foto actualizada.',
+  'Name updated.': 'Nombre actualizado.',
+  'Password changed.': 'Contraseña cambiada.',
+  Save: 'Guardar',
+  Change: 'Cambiar',
+  'Use a PNG, JPG, WEBP or GIF image.': 'Usa una imagen PNG, JPG, WEBP o GIF.',
+  'The image must be under 2 MB.': 'La imagen tiene que pesar menos de 2 MB.',
+  Username: 'Nombre de usuario',
+  Email: 'Correo',
+  Password: 'Contraseña',
+  'Please wait...': 'Un momento...',
+  'I already have an account': 'Ya tengo cuenta',
+  "I don't have an account": 'No tengo cuenta',
+  'Invalid login credentials': 'El correo o la contraseña no son correctos.',
+  'Email not confirmed': 'Todavía no confirmaste tu correo. Abre el enlace que te enviamos.',
+  'User already registered': 'Ya existe una cuenta con ese correo.',
+  'Password should be at least 8 characters.': 'La contraseña debe tener al menos 8 caracteres.',
+  'Unable to validate email address: invalid format': 'El correo no es válido.',
   'Are you sure you want to log out?': '¿Seguro que quieres cerrar sesión?',
 
   // player

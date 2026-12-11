@@ -203,3 +203,16 @@ nav.main button:focus-visible {
     transition: none !important;
   }
 }
+
+/* akuse accounts have no picture: the username's first letter */
+nav.main .avatar-initial {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 100%;
+  background-color: var(--color-important);
+  color: var(--color-1);
+  font-weight: 700;
+  text-transform: uppercase;
+}

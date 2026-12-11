@@ -18,13 +18,12 @@ import {
   faXmark,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { ipcRenderer } from 'electron';
 import Store from 'electron-store';
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
-import AuthCodeModal from './components/modals/AuthCodeModal';
-import UserModal from './components/modals/UserModal';
+import AccountModal from './components/modals/AccountModal';
+import ProfileModal from './components/modals/ProfileModal';
 import { t } from '../modules/i18n';
 
 const SEARCH_PATH = '/tab3';
@@ -50,14 +49,18 @@ const NavLink: React.FC<{
 
 const store = new Store();
 
-const MainNavbar: React.FC<{ avatar?: string }> = ({ avatar }) => {
+const MainNavbar: React.FC<{
+  avatar?: string;
+  name?: string;
+  onProfileChange: () => void;
+}> = ({ avatar, name, onProfileChange }) => {
   const logged = store.get('logged') as boolean;
   const { pathname } = useLocation();
   const navigate = useNavigate();
 
   const [query, setQuery] = useState('');
   const [showUserModal, setShowUserModal] = useState<boolean>(false);
-  const [showAuthCodeModal, setShowAuthCodeModal] = useState<boolean>(false);
+  const [showAccountModal, setShowAccountModal] = useState<boolean>(false);
 
   // leaving the search page empties the search field
   useEffect(() => {
@@ -155,9 +158,10 @@ const MainNavbar: React.FC<{ avatar?: string }> = ({ avatar }) => {
 
         {logged ? (
           <>
-            <UserModal
+            <ProfileModal
               show={showUserModal}
               onClose={() => setShowUserModal(false)}
+              onChange={onProfileChange}
             />
             <button
               type="button"
@@ -165,7 +169,13 @@ const MainNavbar: React.FC<{ avatar?: string }> = ({ avatar }) => {
               aria-label={t('Profile')}
               onClick={() => setShowUserModal(true)}
             >
-              <img src={avatar} alt="" width={34} height={34} />
+              {avatar ? (
+                <img src={avatar} alt="" width={34} height={34} />
+              ) : (
+                <span className="avatar-initial" aria-hidden="true">
+                  {name?.charAt(0) || '?'}
+                </span>
+              )}
             </button>
           </>
         ) : (
@@ -173,17 +183,14 @@ const MainNavbar: React.FC<{ avatar?: string }> = ({ avatar }) => {
             <button
               type="button"
               className="login-button"
-              onClick={() => {
-                setShowAuthCodeModal(true);
-                ipcRenderer.send('open-login-url');
-              }}
+              onClick={() => setShowAccountModal(true)}
             >
               <FontAwesomeIcon icon={faCircleUser} aria-hidden="true" />
               <span>{t('Log-In')}</span>
             </button>
-            <AuthCodeModal
-              show={showAuthCodeModal}
-              onClose={() => setShowAuthCodeModal(false)}
+            <AccountModal
+              show={showAccountModal}
+              onClose={() => setShowAccountModal(false)}
             />
           </>
         )}
