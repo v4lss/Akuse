@@ -20,7 +20,7 @@ A version of [akuse](https://github.com/akuse-app/akuse) with Spanish support.
 
 Windows: download `akuse_<version>_x64-setup.exe` from [Releases](https://github.com/v4lss/Akuse/releases/latest) and install it. The app tells you when a new version is out and updates itself from this repository.
 
-Coming from the old Electron version? Install the new one over it: the installer removes the old app and keeps your login, list and settings.
+Coming from the old Electron version? Install the new one over it: the installer removes the old app and keeps your settings.
 
 ## What's new compared to akuse
 
@@ -31,37 +31,29 @@ Coming from the old Electron version? Install the new one over it: the installer
 - **Categories** page, weekly release **calendar** and a search bar in the top bar.
 - **Discord** status shows the anime and episode you are watching, with its progress.
 - Built with **Tauri and Rust** instead of Electron: the installer is about 3 MB.
-- AniList login without a client secret in the app.
+- **Akuse accounts:** sign up with your email, and your list, progress and scores are saved to your account. No AniList account needed.
+- **Profile:** change your name, photo and password.
 
-## Log in with AniList
+## Accounts
 
-1. Click **Log-In**: AniList opens in your browser.
-2. Accept, copy the token it shows and paste it into Akuse.
+1. Click **Log-In**, then **I don't have an account**, and fill in a name, email and password.
+2. Open the email from Akuse and press **Confirm account**.
+3. Log in. Your list is saved to your account and follows you to any PC.
 
-The token lasts one year; after that, repeat the steps.
+Forgot your password? Click **I forgot my password** and Akuse emails you a code.
 
 ## Development
 
 Needs [Node.js](https://nodejs.org) and [Rust](https://rustup.rs) (with the Tauri [prerequisites](https://tauri.app/start/prerequisites/)).
 
-1. Create a client in [AniList Developer](https://anilist.co/settings/developer) with the Redirect URL `https://anilist.co/api/v2/oauth/pin`.
-2. Create `src/modules/clientData.ts` (it is not committed):
+Install and run:
 
-   ```ts
-   import { ClientData } from '../types/types';
+```
+npm install
+npm run tauri:dev
+```
 
-   export const clientData: ClientData = {
-     clientId: 12345, // your AniList client's Client ID
-     redirectUri: 'https://anilist.co/api/v2/oauth/pin',
-   };
-   ```
-
-3. Install and run:
-
-   ```
-   npm install
-   npm run tauri:dev
-   ```
+Accounts use [Supabase](https://supabase.com). To use your own project, run `supabase/schema.sql` in its SQL Editor and put its URL and publishable key in `src/modules/akuseAccount.ts`. The publishable key is meant to be public; the database rules in `schema.sql` are what keep each user's data private.
 
 To build the Windows installer: `npm run tauri:build` (output in `src-tauri/target/release/bundle/nsis`).
 
