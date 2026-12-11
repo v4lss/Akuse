@@ -80,7 +80,9 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
   const trailerRef = useRef<HTMLVideoElement>(null);
 
   // trailer
-  const [trailer, setTrailer] = useState<boolean>(true);
+  // off: the trailer host (inv.tux.pizza) is dead, each page waited on it
+  // without ever playing. shortcut: turn back on with a working host
+  const [trailer, setTrailer] = useState<boolean>(false);
   const [trailerVolumeOn, setTrailerVolumeOn] = useState<boolean>(false);
   const [canRePlayTrailer, setCanRePlayTrailer] = useState<boolean>(false);
 
@@ -260,7 +262,9 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
         if (data.data && data.data.episodes) {
           setEpisodesInfo(data.data.episodes);
           // English first, Spanish summaries replace them when ready
-          translateEpisodeSummaries(listAnimeData.media.id!, data.data.episodes)
+          translateEpisodeSummaries(listAnimeData.media.id!, data.data.episodes, (first) =>
+            setEpisodesInfo(first as unknown as EpisodeInfo[]),
+          )
             .then((spanish) => setEpisodesInfo(spanish as unknown as EpisodeInfo[]))
             .catch(() => {});
         }

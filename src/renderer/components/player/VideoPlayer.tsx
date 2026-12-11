@@ -904,7 +904,9 @@ const VideoPlayer: React.FC<{
       if (data.data && data.data.episodes) {
         episodes = data.data.episodes;
         setEpisodeList(episodes);
-        translateEpisodeSummaries(animeId!, data.data.episodes)
+        translateEpisodeSummaries(animeId!, data.data.episodes, (first) =>
+            setEpisodeList(first as unknown as EpisodeInfo[]),
+          )
             .then((spanish) => setEpisodeList(spanish as unknown as EpisodeInfo[]))
             .catch(() => {});
       }

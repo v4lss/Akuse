@@ -220,8 +220,6 @@ const SEPARATOR = '\n\n@@@\n\n';
 // a GET url stays well under its length limit with this much raw text
 const BATCH_CHARS = 1800;
 
-const episodeCache = new Map<number, Promise<Record<string, string>>>();
-
 /** translates several texts in one request, kept apart by SEPARATOR */
 const translateBatch = async (texts: string[]): Promise<string[] | null> => {
   // from the webview: Google answers the Rust client with 429 (bot check)
@@ -245,44 +243,76 @@ const translateBatch = async (texts: string[]): Promise<string[] | null> => {
   return parts.length === texts.length ? parts : null;
 };
 
+// requests at the same time: one by one took 8 s for 60 episodes, in
+// parallel 0.4 s; capped so long series do not trip Google's rate limit
+const PARALLEL_BATCHES = 6;
+
 const translateSummaries = async (
   summaries: [string, string][],
 ): Promise<Record<string, string>> => {
-  const result: Record<string, string> = {};
+  const batches: [string, string][][] = [];
   let batch: [string, string][] = [];
   let size = 0;
-
-  const flush = async () => {
-    if (!batch.length) return;
-    const translated = await translateBatch(batch.map(([, text]) => text)).catch(
-      () => null,
-    );
-    translated?.forEach((text, index) => {
-      if (text) result[batch[index][0]] = text;
-    });
-    batch = [];
-    size = 0;
-  };
-
   for (const [episode, summary] of summaries) {
     const text = summary.slice(0, BATCH_CHARS);
-    if (size + text.length > BATCH_CHARS) await flush();
+    if (size + text.length > BATCH_CHARS && batch.length) {
+      batches.push(batch);
+      batch = [];
+      size = 0;
+    }
     batch.push([episode, text]);
     size += text.length + SEPARATOR.length;
   }
-  await flush();
+  if (batch.length) batches.push(batch);
+
+  const result: Record<string, string> = {};
+  let next = 0;
+  const worker = async () => {
+    while (next < batches.length) {
+      const current = batches[next++];
+      const translated = await translateBatch(current.map(([, text]) => text)).catch(
+        () => null,
+      );
+      translated?.forEach((text, index) => {
+        if (text) result[current[index][0]] = text;
+      });
+    }
+  };
+  await Promise.all(Array.from({ length: PARALLEL_BATCHES }, worker));
   return result;
 };
+
+// translated first and shown right away: the episodes on screen
+const FIRST_EPISODES = 40;
 
 /**
  * The same episode list with its summaries in Spanish (machine translated,
  * saved per anime). Episodes that could not be translated keep English.
+ * Long series: onPartial gets the first episodes before the rest is done.
  */
-export const translateEpisodeSummaries = async <
+// one translation per anime at a time: the page can ask twice
+const inFlight = new Map<number, Promise<unknown>>();
+
+export const translateEpisodeSummaries = <
   T extends { summary?: string | null },
 >(
   anilistId: number,
   episodes: Record<string, T>,
+  onPartial?: (episodes: Record<string, T>) => void,
+): Promise<Record<string, T>> => {
+  if (!inFlight.has(anilistId)) {
+    const running = translateAll(anilistId, episodes, onPartial).finally(() =>
+      inFlight.delete(anilistId),
+    );
+    inFlight.set(anilistId, running);
+  }
+  return inFlight.get(anilistId) as Promise<Record<string, T>>;
+};
+
+const translateAll = async <T extends { summary?: string | null }>(
+  anilistId: number,
+  episodes: Record<string, T>,
+  onPartial?: (episodes: Record<string, T>) => void,
 ): Promise<Record<string, T>> => {
   const saved = (STORE.get(EPISODES_KEY) ?? {}) as Record<
     string,
@@ -293,21 +323,27 @@ export const translateEpisodeSummaries = async <
     .filter(([episode, info]) => info?.summary?.trim() && !done[episode])
     .map(([episode, info]) => [episode, info.summary!.trim()] as [string, string]);
 
-  if (missing.length) {
-    if (!episodeCache.has(anilistId))
-      episodeCache.set(anilistId, translateSummaries(missing));
-    const translated = await episodeCache.get(anilistId)!;
-    episodeCache.delete(anilistId);
-    Object.assign(done, translated);
+  const merged = () =>
+    Object.fromEntries(
+      Object.entries(episodes).map(([episode, info]) => [
+        episode,
+        done[episode] ? { ...info, summary: done[episode] } : info,
+      ]),
+    ) as Record<string, T>;
+
+  const translate = async (part: [string, string][]) => {
+    Object.assign(done, await translateSummaries(part));
     const latest = (STORE.get(EPISODES_KEY) ?? {}) as typeof saved;
     latest[anilistId] = done;
     STORE.set(EPISODES_KEY, latest);
-  }
+  };
 
-  return Object.fromEntries(
-    Object.entries(episodes).map(([episode, info]) => [
-      episode,
-      done[episode] ? { ...info, summary: done[episode] } : info,
-    ]),
-  );
+  if (missing.length > FIRST_EPISODES) {
+    await translate(missing.slice(0, FIRST_EPISODES));
+    onPartial?.(merged());
+    await translate(missing.slice(FIRST_EPISODES));
+  } else if (missing.length) {
+    await translate(missing);
+  }
+  return merged();
 };

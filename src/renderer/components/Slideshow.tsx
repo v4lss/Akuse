@@ -109,7 +109,9 @@ const Slide: React.FC<SlideProps> = ({ listAnimeData, index, isVisible }) => {
       .then((data) => {
         if (data.data && data.data.episodes) {
           setEpisodesInfo(data.data.episodes);
-          translateEpisodeSummaries(listAnimeData.media.id!, data.data.episodes)
+          translateEpisodeSummaries(listAnimeData.media.id!, data.data.episodes, (first) =>
+            setEpisodesInfo(first as unknown as EpisodeInfo[]),
+          )
             .then((spanish) => setEpisodesInfo(spanish as unknown as EpisodeInfo[]))
             .catch(() => {});
         }
