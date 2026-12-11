@@ -20,6 +20,7 @@ import {
   setProviderSearchMatch,
 } from '../../../modules/storeVariables';
 import { t } from '../../../modules/i18n';
+import { getTitle } from '../../../modules/utils';
 
 const modalsRoot = document.getElementById('modals-root');
 const STORE = new Store();
@@ -89,6 +90,7 @@ const AutomaticProviderSearchModal: React.FC<{
     }
 
     setResults([]);
+    setFeedbackText('');
     setLoading(true);
 
     const providerResult = await searchAutomaticMatchInProvider(
@@ -98,14 +100,19 @@ const AutomaticProviderSearchModal: React.FC<{
     providerResult && setResults([providerResult]);
 
     setLoading(false);
-    if (!providerResult)
+    if (!providerResult) {
+      // usually a new episode the sites haven't uploaded yet: say so, and
+      // leave the title ready for a manual search
       setFeedbackText(
-        'Automatic title matching failed. Please try searching manually.',
+        t('This anime is not in the sources yet. New releases can take a few days to be uploaded; you can also search for it by another title.'),
       );
+      setSelectedTitle(getTitle(listAnimeData!.media));
+    }
   };
 
   const searchInProvider = async () => {
     setResults([]);
+    setFeedbackText('');
     setLoading(true);
 
     const providerResults = await searchInProviderApi(selectedTitle);
@@ -113,7 +120,7 @@ const AutomaticProviderSearchModal: React.FC<{
 
     setLoading(false);
     if (!providerResults || providerResults.length === 0)
-      setFeedbackText('No results found.');
+      setFeedbackText(t('No results found.'));
   };
 
   // modal is opened

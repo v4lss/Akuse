@@ -226,6 +226,8 @@ const ES: Record<string, string> = {
   Year: 'Año',
   Clear: 'Limpiar',
   'No results found.': 'No se encontraron resultados.',
+  'This anime is not in the sources yet. New releases can take a few days to be uploaded; you can also search for it by another title.':
+    'Este anime todavía no está en las fuentes. Los estrenos pueden tardar unos días en subirse; también puedes buscarlo con otro título.',
   'Most popular': 'Más populares',
   Genre: 'Género',
   Season: 'Temporada',
