@@ -14,6 +14,7 @@ import { animeDataToListAnimeData } from '../../modules/utils';
 import { ListAnimeData } from '../../types/anilistAPITypes';
 import { ViewerIdContext } from '../App';
 import AnimeEntry from '../components/AnimeEntry';
+import Select from '../components/Select';
 import Heading from '../components/Heading';
 import { PageInfo } from '../../types/anilistGraphQLTypes';
 import Store from 'electron-store';
@@ -46,24 +47,8 @@ const Tab3: React.FC = () => {
     if (typeof state?.q === 'string') setSelectedTitle(state.q);
   }, [state]);
 
-  const handleGenreChange = (event: any) => {
-    setSelectedGenre(event.target.value);
-  };
-
-  const handleSeasonChange = (event: any) => {
-    setSelectedSeason(event.target.value);
-  };
-
   const handleYearChange = (event: any) => {
     setSelectedYear(event.target.value);
-  };
-
-  const handleFormatChange = (event: any) => {
-    setSelectedFormat(event.target.value);
-  };
-
-  const handleSortChange = (event: any) => {
-    setSelectedSort(event.target.value);
   };
 
   const handleClearClick = () => {
@@ -211,36 +196,26 @@ const Tab3: React.FC = () => {
         <Heading text={t("Search")} />
         <main className="search">
           <div className="filters-bar" onKeyDown={handleInputKeydown}>
-            <label className="filter-field">
-              <span>{t('Genre')}</span>
-              <select
-                id="search-page-filter-genre"
-                value={selectedGenre}
-                onChange={handleGenreChange}
-                className={selectedGenre === '' ? '' : 'active'}
-              >
-                {GENRES.map((genre) => (
-                  <option key={genre.value} value={genre.value ?? ''}>
-                    {genre.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="filter-field">
-              <span>{t('Season')}</span>
-              <select
-                id="search-page-filter-season"
-                value={selectedSeason}
-                onChange={handleSeasonChange}
-                className={selectedSeason === '' ? '' : 'active'}
-              >
-                {SEASONS.map((season) => (
-                  <option key={season.value} value={season.value ?? ''}>
-                    {season.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="filter-field">
+              <span aria-hidden="true">{t('Genre')}</span>
+              <Select
+                className={`filter-select${selectedGenre === '' ? '' : ' active'}`}
+                ariaLabel={t('Genre')}
+                options={GENRES.map((o) => ({ label: o.label, value: o.value ?? '' }))}
+                selectedValue={selectedGenre}
+                onChange={(value) => setSelectedGenre(value)}
+              />
+            </div>
+            <div className="filter-field">
+              <span aria-hidden="true">{t('Season')}</span>
+              <Select
+                className={`filter-select${selectedSeason === '' ? '' : ' active'}`}
+                ariaLabel={t('Season')}
+                options={SEASONS.map((o) => ({ label: o.label, value: o.value ?? '' }))}
+                selectedValue={selectedSeason}
+                onChange={(value) => setSelectedSeason(value)}
+              />
+            </div>
             <label className="filter-field year">
               <span>{t('Year')}</span>
               <input
@@ -253,36 +228,26 @@ const Tab3: React.FC = () => {
                 onChange={handleYearChange}
               />
             </label>
-            <label className="filter-field">
-              <span>{t('Format')}</span>
-              <select
-                id="search-page-filter-format"
-                value={selectedFormat}
-                onChange={handleFormatChange}
-                className={selectedFormat === '' ? '' : 'active'}
-              >
-                {FORMATS.map((format) => (
-                  <option key={format.value} value={format.value ?? ''}>
-                    {format.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="filter-field">
-              <span>{t('Sort')}</span>
-              <select
-                id="search-page-filter-sort"
-                value={selectedSort}
-                onChange={handleSortChange}
-                className={selectedSort === '' ? '' : 'active'}
-              >
-                {SORTS.map((sort) => (
-                  <option key={sort.value} value={sort.value ?? ''}>
-                    {sort.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div className="filter-field">
+              <span aria-hidden="true">{t('Format')}</span>
+              <Select
+                className={`filter-select${selectedFormat === '' ? '' : ' active'}`}
+                ariaLabel={t('Format')}
+                options={FORMATS.map((o) => ({ label: o.label, value: o.value ?? '' }))}
+                selectedValue={selectedFormat}
+                onChange={(value) => setSelectedFormat(value)}
+              />
+            </div>
+            <div className="filter-field">
+              <span aria-hidden="true">{t('Sort')}</span>
+              <Select
+                className={`filter-select${selectedSort === '' ? '' : ' active'}`}
+                ariaLabel={t('Sort')}
+                options={SORTS.map((o) => ({ label: o.label, value: o.value ?? '' }))}
+                selectedValue={selectedSort}
+                onChange={(value) => setSelectedSort(value)}
+              />
+            </div>
             {hasOnlyFilters && (
               <button
                 type="button"

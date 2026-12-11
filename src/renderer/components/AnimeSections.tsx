@@ -80,7 +80,6 @@ const AnimeSections: React.FC<AnimeSectionsProps> = ({
       <div className="anime-list-wrapper" ref={animeListWrapperRef}>
         <div
           className="anime-list"
-          style={{ marginRight: 25 }}
         >
           {(animeData ?? Array(20).fill(undefined)).map(
             (listAnimeData, index) => (

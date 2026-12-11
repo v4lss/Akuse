@@ -55,8 +55,39 @@
   border-color: var(--color-4);
 }
 
+/* the app's dropdown, sized like the year field */
+.search-page .filter-select {
+  height: 40px;
+  border: 1px solid var(--color-3);
+  border-radius: 8px;
+  background-color: var(--color-2);
+  font-size: 0.95rem;
+  transition: border-color var(--transition);
+}
+
+.search-page .filter-select:hover {
+  border-color: var(--color-4);
+}
+
+.search-page .filter-select .label,
+.search-page .filter-select .option {
+  font-size: 0.95rem;
+}
+
+.search-page .filter-select.open-radius {
+  border-radius: 8px 8px 0 0;
+}
+
+.search-page .filter-select .options-group {
+  left: -1px;
+  min-width: calc(100% + 2px);
+  border: 1px solid var(--color-3);
+  border-top: none;
+  border-radius: 0 0 8px 8px;
+}
+
 /* a filter in use: light border and white text */
-.search-page .filter-field select.active {
+.search-page .filter-select.active {
   border-color: var(--font-2);
   color: var(--font-1);
   font-weight: 600;

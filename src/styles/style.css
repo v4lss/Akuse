@@ -251,7 +251,8 @@ img {
   margin: 0;
   background-color: var(--color-1);
   border-radius: var(--border-radius);
-  padding: 25px 45px;
+  /* the same space under every page's content as at its sides */
+  padding: 25px 45px 45px;
 }
 
 .main-container .footer {
@@ -299,7 +300,7 @@ section.hide-section {
 }
 
 section:not(:last-child) {
-  margin-bottom: 15px;
+  margin-bottom: 25px;
 }
 
 h1 {
@@ -468,7 +469,9 @@ main .entries-container {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, max-content));
   justify-content: center;
-  gap: 25px;
+  /* rows 45px apart, columns 25px: as the old 20px card margin did,
+     but without extra space after the last row */
+  gap: 45px 25px;
   margin-top: 20px;
 }
 
@@ -476,10 +479,6 @@ main .entries-container .activity-indicator {
   display: flex;
   justify-content: center;
   align-items: center;
-}
-
-main .entries-container .anime-entry {
-  margin-bottom: 20px;
 }
 
 .settings-page {

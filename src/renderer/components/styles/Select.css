@@ -21,23 +21,39 @@
   align-items: center;
   gap: 3px;
   width: 100%;
-  padding: 9px 12px;
+  height: 100%;
+  padding: 9px 40px 9px 12px;
+  border: none;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.custom-select .label .value {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .custom-select .label .chevron {
   position: absolute;
-  top: 24%;
+  top: 50%;
   right: 12px;
+  display: grid;
+  place-items: center;
   width: 16px;
   height: 16px;
-  font-size: 16px;
-  transition: 0.1s;
+  font-size: 14px;
+  transform: translateY(-50%);
+  transition: transform 0.15s ease;
 }
 
 .custom-select .label .chevron.down {
-  transform: rotate(180deg);
-  top: 31%;
+  transform: translateY(-50%) rotate(180deg);
 }
 
 .custom-select .options-group {
@@ -48,17 +64,36 @@
   background-color: var(--color-2);
   border-radius: 0 0 var(--border-radius) var(--border-radius);
   z-index: 999;
-  box-shadow: 0px 4px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.35);
   overflow-y: auto;
-  max-height: 200px;
+  max-height: 280px;
 }
 
 .custom-select .option {
   display: flex;
   align-items: center;
   gap: 3px;
+  width: 100%;
   padding: 9px 12px;
+  border: none;
+  background: transparent;
+  color: var(--font-2);
+  font: inherit;
   font-size: 16px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.custom-select .label:focus-visible,
+.custom-select .option:focus-visible {
+  outline: 2px solid var(--font-1);
+  outline-offset: -2px;
+}
+
+.custom-select .option:focus-visible:not(.active) {
+  color: var(--font-1);
+  background-color: var(--color-3);
 }
 
 .custom-select .option.active {

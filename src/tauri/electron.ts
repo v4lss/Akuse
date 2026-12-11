@@ -178,6 +178,34 @@ document.addEventListener('fullscreenchange', () => {
   getCurrentWindow().setFullscreen(!!document.fullscreenElement).catch(console.error);
 });
 
+// an installed app is not a web page: no reload, page find, print or
+// browser menu (dev mode keeps them for debugging)
+if (process.env.NODE_ENV === 'production') {
+  document.addEventListener(
+    'keydown',
+    (event) => {
+      const key = event.key.toLowerCase();
+      const ctrl = event.ctrlKey || event.metaKey;
+      if (
+        key === 'f5' ||
+        key === 'f7' ||
+        key === 'f12' ||
+        (key === 'browserrefresh') ||
+        (ctrl && ['r', 'p', 'f', 'g', 'j', 'u', 's'].includes(key)) ||
+        (ctrl && event.shiftKey && ['i', 'c'].includes(key))
+      )
+        event.preventDefault();
+    },
+    true,
+  );
+  // keep the menu in text fields (copy / paste), not on the rest
+  document.addEventListener('contextmenu', (event) => {
+    const target = event.target as HTMLElement;
+    if (!target.closest('input, textarea, [contenteditable="true"]'))
+      event.preventDefault();
+  });
+}
+
 if (STORE.get('logged') !== true) STORE.set('logged', false);
 setPresence();
 setTimeout(checkForUpdates, 3000);

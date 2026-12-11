@@ -6,7 +6,7 @@ section .anime-list-wrapper {
   overflow-y: visible;
   /* the 50px side padding is room for the hover outline only: past
      that, cards scrolled off the left edge would show as a sliver */
-  clip-path: inset(0 42px 0 42px);
+  clip-path: inset(0 36px 0 36px);
 }
 
 section .anime-list {
@@ -15,7 +15,6 @@ section .anime-list {
   gap: 25px;
   display: flex;
   flex-direction: row;
-  padding-bottom: 10px;
   z-index: 2;
 }
 

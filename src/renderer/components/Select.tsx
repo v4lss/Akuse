@@ -19,6 +19,8 @@ interface SelectProps {
   width?: number | string;
   zIndex?: number;
   selectedIndex?: number;
+  /** name read by screen readers when there is no visible label */
+  ariaLabel?: string;
 }
 
 export const Select: React.FC<SelectProps> = ({
@@ -28,52 +30,62 @@ export const Select: React.FC<SelectProps> = ({
   className = '',
   width,
   zIndex = 1,
-  selectedIndex = -1
+  selectedIndex = -1,
+  ariaLabel,
 }) => {
   const [isOpen, setIsOpen] = useState<boolean>(false);
-  // const [selectedOption, setSelectedOption] = useState<Option>();
-
   const selectRef = useRef<HTMLDivElement>(null);
-  let label: string = '';
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const selectedOption =
+    selectedIndex === -1
+      ? options.find((option) => option.value === selectedValue)
+      : options[selectedIndex];
+
+  const close = (focusTrigger = false) => {
+    setIsOpen(false);
+    if (focusTrigger) triggerRef.current?.focus();
+  };
 
   const handleSelect = (option: Option) => {
-    if (onChange) {
-      label = option.label;
-      onChange(option.value);
-    }
-    setIsOpen(false);
+    onChange?.(option.value);
+    close(true);
   };
 
   useEffect(() => {
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    } else {
-      document.removeEventListener('mousedown', handleClickOutside);
-    }
+    if (!isOpen) return undefined;
+    // open on the chosen option, so the keyboard starts from it
+    const items = listRef.current?.querySelectorAll<HTMLButtonElement>('.option');
+    const current = listRef.current?.querySelector<HTMLButtonElement>('.option.active');
+    (current ?? items?.[0])?.focus({ preventScroll: false });
 
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+    const handleClickOutside = (event: MouseEvent) => {
+      if (!selectRef.current?.contains(event.target as Node)) close();
     };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen]);
 
-  const handleClickOutside = (event: MouseEvent) => {
-    if (
-      selectRef.current &&
-      !selectRef.current.contains(event.target as Node)
-    ) {
-      setIsOpen(false);
-    }
-  };
+  const handleListKeyDown = (event: React.KeyboardEvent) => {
+    const items = Array.from(
+      listRef.current?.querySelectorAll<HTMLButtonElement>('.option') ?? [],
+    );
+    const index = items.indexOf(document.activeElement as HTMLButtonElement);
+    const focusAt = (i: number) =>
+      items[(i + items.length) % items.length]?.focus();
 
-  // let selectedOption;
-  const selectedOption = selectedIndex === -1 ? options.find(
-    (option) => option.value === selectedValue,
-  ) : options[selectedIndex];
-  label = selectedOption?.label ?? '';
-  // if(selectedIndex === -1)
-  //   setSelectedOption();
-  // else
-  //   setSelectedOption();
+    if (event.key === 'ArrowDown') focusAt(index + 1);
+    else if (event.key === 'ArrowUp') focusAt(index - 1);
+    else if (event.key === 'Home') focusAt(0);
+    else if (event.key === 'End') focusAt(items.length - 1);
+    else if (event.key === 'Escape') close(true);
+    else if (event.key === 'Tab') close();
+    else return;
+    if (event.key !== 'Tab') event.preventDefault();
+    // Enter must not also reach forms around it (search runs on Enter)
+    event.stopPropagation();
+  };
 
   return (
     <div
@@ -81,28 +93,53 @@ export const Select: React.FC<SelectProps> = ({
       className={`custom-select unselectable ${className} ${
         isOpen ? 'open-radius' : ''
       }`}
-      style={{ minWidth: width, zIndex: zIndex }}
-      onClick={() => setIsOpen(!isOpen)}
+      style={{ minWidth: width, zIndex: isOpen ? Math.max(zIndex, 50) : zIndex }}
     >
-      <div className="label">
-        {label}
-        <div className={`chevron ${isOpen ? 'down' : ''}`}>
+      <button
+        ref={triggerRef}
+        type="button"
+        className="label"
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        aria-label={
+          ariaLabel ? `${ariaLabel}: ${selectedOption?.label ?? ''}` : undefined
+        }
+        onClick={() => setIsOpen(!isOpen)}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' && !isOpen) {
+            event.preventDefault();
+            setIsOpen(true);
+          }
+        }}
+      >
+        <span className="value">{selectedOption?.label ?? ''}</span>
+        <span className={`chevron ${isOpen ? 'down' : ''}`} aria-hidden="true">
           <FontAwesomeIcon className="i" icon={faChevronDown} />
-        </div>
-      </div>
+        </span>
+      </button>
       {isOpen && (
-        <div className="options-group">
-          {options.map((option) => (
-            <div
-              key={option.value}
-              className={`option ${
-                selectedValue === option.value ? 'active' : ''
-              }`}
-              onClick={() => handleSelect(option)}
-            >
-              {option.label}
-            </div>
-          ))}
+        <div
+          ref={listRef}
+          className="options-group"
+          role="listbox"
+          aria-label={ariaLabel}
+          onKeyDown={handleListKeyDown}
+        >
+          {options.map((option, index) => {
+            const active = option === selectedOption;
+            return (
+              <button
+                type="button"
+                role="option"
+                aria-selected={active}
+                key={index}
+                className={`option ${active ? 'active' : ''}`}
+                onClick={() => handleSelect(option)}
+              >
+                {option.label}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
