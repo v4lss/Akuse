@@ -110,7 +110,9 @@ const handlers: Record<string, (...args: any[]) => void> = {
   'toggle-maximize-window': () => getCurrentWindow().toggleMaximize(),
   'close-window': () => getCurrentWindow().close(),
   'download-update': () => {
-    if (installerUrl) invoke('install_update', { url: installerUrl }).catch(console.error);
+    // the installer is for Windows: on Linux the releases page has the packages
+    if (process.platform !== 'win32') openUrl(RELEASES_URL);
+    else if (installerUrl) invoke('install_update', { url: installerUrl }).catch(console.error);
   },
 };
 
