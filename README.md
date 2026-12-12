@@ -20,6 +20,10 @@ A version of [akuse](https://github.com/akuse-app/akuse) with Spanish support.
 
 Windows: download `akuse_<version>_x64-setup.exe` from [Releases](https://github.com/v4lss/Akuse/releases/latest) and install it. The app tells you when a new version is out and updates itself from this repository.
 
+The installer is not signed yet, so Windows may show "Windows protected your PC". Click **More info**, then **Run anyway**.
+
+Linux: from the same page, download the `.AppImage` (any distribution, make it executable and open it), the `.deb` (Ubuntu, Debian, Mint) or the `.rpm` (Fedora, openSUSE). When a new version is out, the app opens this page to download it.
+
 Coming from the old Electron version? Install the new one over it: the installer removes the old app and keeps your settings.
 
 ## What's new compared to akuse
@@ -62,6 +66,7 @@ To build the Windows installer: `npm run tauri:build` (output in `src-tauri/targ
 1. Raise the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`.
 2. `npm run tauri:build`, then `npm run release:yml`.
 3. Create the release `vX.Y.Z` and upload `akuse_X.Y.Z_x64-setup.exe` and `latest.yml` from `src-tauri/target/release/bundle/nsis`. The installer is what the app downloads; `latest.yml` lets old Electron installs update too.
+4. Publishing the release starts the "Linux packages" workflow, which builds the AppImage, `.deb` and `.rpm` and attaches them to it. It can also be run by hand from the Actions tab with a release tag.
 
 ## Shortcuts
 
