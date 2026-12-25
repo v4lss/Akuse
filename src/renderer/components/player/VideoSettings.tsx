@@ -1,4 +1,4 @@
-import { ISubtitle } from '@consumet/extensions';
+import { ISubtitle, IVideo } from '@consumet/extensions';
 import {
   faClock,
   faGear,
@@ -24,6 +24,7 @@ import React, {
 
 import Select from '../Select';
 import { t } from '../../../modules/i18n';
+import { qualityOf } from '../../../modules/providers/servers';
 
 const STORE = new Store();
 
@@ -34,15 +35,14 @@ interface SettingsProps {
   subtitleTracks?: ISubtitle[];
   onSubtitleTrack: (track: ISubtitle) => void;
   hls?: Hls;
+  /** the best server of each quality */
+  getQualities: () => Promise<IVideo[]>;
+  onQualityChange: (video: IVideo) => void;
   onChangeEpisode: (
     episode: number | null,
     reloadAtPreviousTime?: boolean,
   ) => Promise<boolean>;
 }
-
-/** usual name of a resolution, from the width (wide movies are shorter) */
-const qualityName = (width: number) =>
-  `${[2160, 1440, 1080, 720, 480].find((p) => width >= p * (16 / 9) * 0.9) ?? Math.round((width * 9) / 16)}p`;
 
 const VideoSettings = forwardRef<HTMLDivElement, SettingsProps>(
   (
@@ -51,6 +51,8 @@ const VideoSettings = forwardRef<HTMLDivElement, SettingsProps>(
       onShow,
       videoRef,
       hls,
+      getQualities,
+      onQualityChange,
       onChangeEpisode,
       onSubtitleTrack,
       subtitleTracks,
@@ -140,6 +142,21 @@ const VideoSettings = forwardRef<HTMLDivElement, SettingsProps>(
       setHlsData(hls);
     }, [hls]);
 
+    const [qualities, setQualities] = useState<IVideo[]>([]);
+    const [quality, setQuality] = useState<number>();
+
+    useEffect(() => {
+      if (!show) return undefined;
+      let closed = false;
+      const video = videoRef.current;
+      setQualities([]);
+      setQuality(video ? qualityOf(video.videoWidth, video.videoHeight) : 0);
+      getQualities().then((found) => !closed && setQualities(found));
+      return () => {
+        closed = true;
+      };
+    }, [show]);
+
     const toggleShow = useCallback(() => {
       onShow(!show);
     }, [show, onShow]);
@@ -175,6 +192,8 @@ const VideoSettings = forwardRef<HTMLDivElement, SettingsProps>(
       setSpeed(value);
       if (videoRef.current) {
         videoRef.current.playbackRate = speedValue;
+        // kept when the server or the episode changes
+        videoRef.current.defaultPlaybackRate = speedValue;
       }
     };
 
@@ -240,14 +259,28 @@ const VideoSettings = forwardRef<HTMLDivElement, SettingsProps>(
                   onChange={handleQualityChange}
                   width={110}
                 />
+              ) : qualities.length > 1 ? (
+                // each server has the episode in one quality
+                <Select
+                  zIndex={13}
+                  options={qualities.map(({ height }) => ({
+                    label: `${height}p`,
+                    value: height,
+                  }))}
+                  selectedValue={quality}
+                  onChange={(height) => {
+                    setQuality(height);
+                    onQualityChange(qualities.find((v) => v.height === height)!);
+                  }}
+                  width={110}
+                />
               ) : (
-                // a single file (or stream) has one quality: show which
-                !!videoRef.current?.videoWidth && (
+                !!quality && (
                   <span
                     className="quality-value"
                     title={t('This source offers only this quality')}
                   >
-                    {qualityName(videoRef.current.videoWidth)}
+                    {quality}p
                   </span>
                 )
               )}

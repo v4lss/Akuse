@@ -1,6 +1,6 @@
 import 'react-activity/dist/Dots.css';
 
-import { ISubtitle } from '@consumet/extensions';
+import { ISubtitle, IVideo } from '@consumet/extensions';
 import {
   faAngleLeft,
   faCompress,
@@ -21,6 +21,8 @@ import { getTitle } from '../../../modules/utils';
 interface TopControlsProps {
   videoRef: React.RefObject<HTMLVideoElement>;
   hls?: Hls;
+  getQualities: () => Promise<IVideo[]>;
+  onQualityChange: (video: IVideo) => void;
   listAnimeData: ListAnimeData;
   episodesInfo?: EpisodeInfo[];
   episodeNumber: number;
@@ -47,6 +49,8 @@ export const PlayerMenuButtons: React.FC<
 > = ({
   videoRef,
   hls,
+  getQualities,
+  onQualityChange,
   listAnimeData,
   episodesInfo,
   episodeNumber,
@@ -87,6 +91,8 @@ export const PlayerMenuButtons: React.FC<
         videoRef={videoRef}
         ref={settingsRef}
         hls={hls}
+        getQualities={getQualities}
+        onQualityChange={onQualityChange}
         onSubtitleTrack={onSubtitleTrack}
         onShow={(show) => {
           closeOthers();

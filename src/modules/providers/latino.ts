@@ -1,7 +1,7 @@
 import AnimeAV1API from './animeav1';
 import HenaoJaraAPI from './henaojara';
 import LatAnimeAPI from './latanime';
-import { type EpisodeSource, GOOD } from './servers';
+import { byQuality, type EpisodeSource, GOOD } from './servers';
 
 /**
  * "Latino" provider: combines several Español Latino sources and tries
@@ -109,7 +109,9 @@ class LatinoAPI {
       if (source) found.push(source);
       if (source && (quick || source.margin >= GOOD)) break;
     }
-    const [best, ...slower] = found.sort((a, b) => b.margin - a.margin);
+    const [best, ...slower] = found.sort((a, b) =>
+      byQuality(a.sources[0], b.sources[0]),
+    );
     if (!best) return null;
 
     return {

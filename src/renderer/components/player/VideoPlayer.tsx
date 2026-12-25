@@ -23,7 +23,10 @@ import AniSkip from '../../../modules/aniskip';
 import { getAnimeHistory, setAnimeHistory } from '../../../modules/history';
 import { findMatch } from '../../../modules/latinoAvailability';
 import { getSourceFromProvider } from '../../../modules/providers/api';
-import type { EpisodeSource } from '../../../modules/providers/servers';
+import {
+  type EpisodeSource,
+  qualityOf,
+} from '../../../modules/providers/servers';
 import { getActiveSource } from '../../../modules/sourceOverride';
 import {
   formatTime,
@@ -334,18 +337,20 @@ const VideoPlayer: React.FC<{
     else watchForStall();
   };
 
-  // the other servers of this episode, for when the one in use stalls
+  // the servers of this episode: to change the quality, and for when the one
+  // in use stalls
   const serversRef = useRef<{
-    more?: () => Promise<IVideo[]>;
-    left?: Promise<IVideo[]>;
-    subtitles?: ISubtitle[];
-  }>({});
+    source?: ISource;
+    all?: Promise<IVideo[]>;
+    playing?: IVideo;
+    failed: string[];
+  }>({ failed: [] });
   const stallsRef = useRef<number[]>([]);
   const stallTimerRef = useRef<ReturnType<typeof setTimeout>>();
   useEffect(
     () => () => {
       clearTimeout(stallTimerRef.current);
-      serversRef.current = {};
+      serversRef.current = { failed: [] };
     },
     [],
   );
@@ -360,29 +365,85 @@ const VideoPlayer: React.FC<{
     }, seconds * 1000);
   };
 
+  /** every server of the episode, best first */
+  const loadServers = (): Promise<IVideo[]> => {
+    const servers = serversRef.current;
+    const { sources = [], more } = (servers.source ??
+      {}) as Partial<EpisodeSource>;
+    servers.all ??= Promise.resolve(more?.() ?? [])
+      .catch(() => [])
+      .then((rest) => [...sources, ...rest]);
+    return servers.all;
+  };
+
+  /** the best server of each quality, for the settings */
+  const getQualities = async (): Promise<IVideo[]> => {
+    const servers = serversRef.current;
+    const all = await loadServers();
+    const video = videoRef.current;
+    if (servers !== serversRef.current || !servers.playing || !video?.videoWidth)
+      return [];
+    const qualities: IVideo[] = [
+      {
+        ...servers.playing,
+        height: qualityOf(video.videoWidth, video.videoHeight),
+      },
+    ];
+    for (const server of all)
+      if (
+        server.height &&
+        Number(server.margin) > 0 &&
+        !qualities.some(({ height }) => height === server.height)
+      )
+        qualities.push(server);
+    return qualities.sort((a, b) => Number(b.height) - Number(a.height));
+  };
+
+  const changeQuality = (video: IVideo) => {
+    if (!videoRef.current || video.url === serversRef.current.playing?.url)
+      return;
+    onChangeLoading(true);
+    playSource(
+      video,
+      undefined,
+      serversRef.current.source?.subtitles,
+      videoRef.current.currentTime,
+    );
+  };
+
   /** plays the episode from its next server, at the same minute */
   const switchServer = async (slow: boolean): Promise<boolean> => {
     clearTimeout(stallTimerRef.current);
     stallsRef.current = [];
     const servers = serversRef.current;
-    servers.left ??= servers.more?.().catch(() => []);
-    const left = await servers.left;
-    // meanwhile the player was closed or another episode started
+    const { playing } = servers;
+    const all = await loadServers();
+    // meanwhile the player was closed, or something else started
     const video = videoRef.current;
-    if (servers !== serversRef.current || !video) return true;
+    if (
+      servers !== serversRef.current ||
+      playing !== servers.playing ||
+      !video
+    )
+      return true;
     // or it was paused: a new server would start playing
     if (slow && video.paused && video.readyState > 0) return true;
 
-    const next = left?.[0];
-    // one slower than the episode needs would stall too
-    if (!next || (slow && Number(next.margin) < 1)) return false;
-    left.shift();
+    const next = all.find(
+      ({ url, margin }) =>
+        url !== playing?.url &&
+        !servers.failed.includes(url) &&
+        // one slower than the episode needs would stall too
+        (!slow || Number(margin) >= 1),
+    );
+    if (!next) return false;
+    if (playing) servers.failed.push(playing.url);
 
     const time = video.currentTime;
     toast(t('The server was failing. Switched to another one.'), {
       duration: 4000,
     });
-    playSource(next, undefined, servers.subtitles, time);
+    playSource(next, undefined, servers.source?.subtitles, time);
     return true;
   };
 
@@ -448,10 +509,7 @@ const VideoPlayer: React.FC<{
   useEffect(() => {
     if (source !== null) {
       const bestVideo = getBestQualityVideo(source.sources);
-      serversRef.current = {
-        more: (source as EpisodeSource).more,
-        subtitles: source.subtitles,
-      };
+      serversRef.current = { source, failed: [] };
       playSource(bestVideo, source.headers, source.subtitles);
 
       // resume from tracked progress
@@ -524,6 +582,7 @@ const VideoPlayer: React.FC<{
     hlsRef.current?.destroy();
     hlsRef.current = undefined;
     setHlsData(undefined);
+    serversRef.current.playing = video;
     stallsRef.current = [];
     watchForStall(15);
     const headers = video?.headers ?? sourceHeaders;
@@ -1076,10 +1135,7 @@ const VideoPlayer: React.FC<{
     }
 
     const bestVideo = getBestQualityVideo(source.sources);
-    serversRef.current = {
-      more: (source as EpisodeSource).more,
-      subtitles: source.subtitles,
-    };
+    serversRef.current = { source, failed: [] };
 
     setData(bestVideo, source.headers, source.subtitles);
     return true;
@@ -1200,6 +1256,8 @@ const VideoPlayer: React.FC<{
                 <PlayerMenuButtons
                   videoRef={videoRef}
                   hls={hlsData}
+                  getQualities={getQualities}
+                  onQualityChange={changeQuality}
                   listAnimeData={listAnime}
                   episodesInfo={episodeList}
                   episodeNumber={episodeNumber}

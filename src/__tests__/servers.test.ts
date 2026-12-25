@@ -5,15 +5,15 @@ jest.mock('../tauri/http', () => ({
 }));
 
 import { browserFetch } from '../tauri/http';
-import { GOOD, firstSegment, pickServer } from '../modules/providers/servers';
+import { GOOD, firstSegment, mp4Quality, pickServer, qualityOf } from '../modules/providers/servers';
 
 const video = (name: string) => ({ url: `https://${name}/v.mp4`, isM3U8: false });
 const margins =
-  (table: Record<string, [number, number]>) =>
+  (table: Record<string, [margin: number, delay: number, height?: number]>) =>
   async ({ url }: { url: string }) => {
-    const [margin, delay] = table[new URL(url).hostname];
+    const [margin, delay, height = 1080] = table[new URL(url).hostname];
     await new Promise((resolve) => setTimeout(resolve, delay));
-    return margin;
+    return { margin, height };
   };
 
 test('plays the first good server without waiting for the slow ones', async () => {
@@ -49,12 +49,13 @@ test('skips servers it cannot open, and tests nothing when quick', async () => {
 test('finds the first segment of the best quality', async () => {
   const files: Record<string, string> = {
     'https://x/master.m3u8':
-      '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100\nlow.m3u8\n#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=1,BANDWIDTH=900\nhd/list.m3u8\n',
+      '#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=100\nlow.m3u8\n#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=1,BANDWIDTH=900,RESOLUTION=1920x1080\nhd/list.m3u8\n',
     'https://x/hd/list.m3u8': '#EXTM3U\n#EXTINF:5,\nseg0.ts\n#EXTINF:5,\nseg1.ts\n',
   };
   expect(await firstSegment('https://x/master.m3u8', async (url) => files[url])).toEqual({
     url: 'https://x/hd/seg0.ts',
     seconds: 5,
+    height: 1080,
   });
 });
 
@@ -69,7 +70,7 @@ test('a sample that arrives in one piece is a fast server, an error page is not'
       getReader: () => ({
         read: async () => {
           const length = chunks.shift();
-          return length ? { done: false, value: { length } } : { done: true };
+          return length ? { done: false, value: new Uint8Array(length) } : { done: true };
         },
       }),
     },
@@ -83,4 +84,30 @@ test('a sample that arrives in one piece is a fast server, an error page is not'
   expect(source!.sources[0].url).toContain('whole');
   expect(source!.margin).toBeGreaterThan(GOOD);
   expect((await source!.more())[0].margin).toBe(0);
+});
+
+test('the best picture that plays well wins, even if a worse one answers first', async () => {
+  const source = await pickServer(
+    [video('hd'), video('fullhd'), video('slow4k')],
+    false,
+    margins({ hd: [4, 1, 720], fullhd: [GOOD, 60, 1080], slow4k: [0.5, 20, 2160] }),
+  );
+  expect(source!.sources[0].url).toContain('fullhd');
+  expect((await source!.more()).map(({ height }) => height)).toEqual([720, 2160]);
+});
+
+test('reads the picture size, also of wide movies and old series', () => {
+  const tkhd = (width: number, height: number) => {
+    const box = new Uint8Array(100);
+    box.set([0x74, 0x6b, 0x68, 0x64]);
+    const view = new DataView(box.buffer);
+    view.setUint16(80, width);
+    view.setUint16(84, height);
+    return [...box];
+  };
+  expect(mp4Quality(new Uint8Array([9, ...tkhd(0, 0), ...tkhd(1280, 720)]))).toBe(720);
+  expect(mp4Quality(new Uint8Array(500))).toBe(0);
+  expect(qualityOf(1440, 1080)).toBe(1080);
+  expect(qualityOf(1920, 800)).toBe(1080);
+  expect(qualityOf(960, 720)).toBe(720);
 });
