@@ -47,3 +47,6 @@ src/modules/clientData*.ts
 
 # Tauri
 release/tauri-dist/
+
+# Made by `npm run catalog`
+supabase/anime.sql

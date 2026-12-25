@@ -2,7 +2,7 @@ import axios from 'axios';
 
 import { normalizeTitle } from '../latinoCatalog';
 import { searchAllTitles } from './parallelSearch';
-import { extractMp4Upload, extractUqload } from './extractors';
+import { type EpisodeSource, pickServer } from './servers';
 
 /**
  * HenaoJara (https://henaojara.net) – anime in Español Latino, kept
@@ -13,7 +13,7 @@ import { extractMp4Upload, extractUqload } from './extractors';
  *   - POST /hj acc=opt&i=<id>   -> servers (urls hex-encoded)
  *
  * The /hj request needs a HenaoJara Referer: the main process adds it
- * (see main.ts). Playback uses MP4Upload (mp4) or Uqload (HLS).
+ * (see main.ts). Playback uses the fastest server (servers.ts).
  */
 
 // the site moves between mirrors (vwv., ww1., ...): henaojara.net always
@@ -113,7 +113,8 @@ class HenaoJaraAPI {
   getEpisodeSource = async (
     animeId: string,
     episode: number,
-  ): Promise<any | null> => {
+    quick?: boolean,
+  ): Promise<EpisodeSource | null> => {
     try {
       const base = await getBaseUrl();
       const { data: html } = await axios.get(
@@ -142,23 +143,8 @@ class HenaoJaraAPI {
         .map((match) => hexToText(match[1]))
         .filter(Boolean);
 
-      // MP4Upload (direct .mp4) first, then Uqload (HLS)
-      for (const server of servers.filter((url) => /mp4upload\.com/.test(url))) {
-        const url = await extractMp4Upload(server).catch(() => null);
-        if (url)
-          return {
-            sources: [{ url, quality: 'default', isM3U8: false }],
-            subtitles: [],
-          };
-      }
-      for (const server of servers.filter((url) => /uqload\./.test(url))) {
-        const video = await extractUqload(server).catch(() => null);
-        if (video)
-          return {
-            sources: [{ url: video.url, quality: 'default', isM3U8: video.isM3U8 }],
-            subtitles: [],
-          };
-      }
+      const source = await pickServer(servers, quick);
+      if (source) return source;
 
       console.log(`HenaoJara: no playable server for ${animeId} ${episode}`);
       return null;

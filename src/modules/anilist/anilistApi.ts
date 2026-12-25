@@ -19,6 +19,7 @@ import {
   saveEntry,
   viewerInfo,
 } from '../akuseAccount';
+import { getOwnAnimes, isOwnAnime } from '../ownCatalog';
 
 const STORE: any = new Store();
 const PAGES: number = 20;
@@ -294,7 +295,14 @@ const anilistRequest = async (headers: any, options: any) => {
 const akuseListEntries = async (statuses: MediaListStatus[]) => {
   const rows = await listRows(statuses);
   const media = new Map<number, Media>();
-  for (let i = 0; i < rows.length; i += 50) {
+  const ids = rows.map((row) => row.media_id);
+  const anilistIds = ids.filter((id) => !isOwnAnime(id));
+  // the rest of the list still shows if our own animes can't be read
+  const own = getOwnAnimes(ids.filter(isOwnAnime)).catch((error) => {
+    console.log(error);
+    return [];
+  });
+  for (let i = 0; i < anilistIds.length; i += 50) {
     const query = `
           query($ids: [Int]) {
               Page(page: 1, perPage: 50) {
@@ -304,10 +312,13 @@ const akuseListEntries = async (statuses: MediaListStatus[]) => {
               }
           }
       `;
-    const ids = rows.slice(i, i + 50).map((row) => row.media_id);
-    const respData = await anilistRequest(HEADERS, getOptions(query, { ids }));
+    const respData = await anilistRequest(
+      HEADERS,
+      getOptions(query, { ids: anilistIds.slice(i, i + 50) }),
+    );
     respData.data.Page.media.forEach((item: Media) => media.set(item.id!, item));
   }
+  (await own).forEach((item) => media.set(item.id!, item));
   return rows
     .filter((row) => media.has(row.media_id))
     .map((row) => ({
@@ -585,6 +596,12 @@ export const getAnimesFromTitles = async (titles: string[]) => {
  * @returns object with anime info
  */
 export const getAnimeInfo = async (animeId: any): Promise<Media> => {
+  if (isOwnAnime(animeId)) {
+    const [own] = await getOwnAnimes([animeId]);
+    if (!own) throw new Error(`anime ${animeId} not found`);
+    return own;
+  }
+
   var query = `
           query($id: Int) {
               Media(id: $id, type: ANIME) {
@@ -664,13 +681,16 @@ export const getAiredAnime = async (
   const respData = await anilistRequest(headers, options);
   const pageData = respData.data.Page as AiringPage;
 
-  pageData.airingSchedules = pageData.airingSchedules.reverse();
+  // the answer is cached: copy it instead of changing it
+  const airingSchedules = [...pageData.airingSchedules].reverse();
 
   const adultContent = STORE.get('adult_content') as boolean;
-  if (!adultContent)
-    pageData.airingSchedules = pageData.airingSchedules.filter((value) => filterAdultMedia(value.media));
-
-  return pageData
+  return {
+    ...pageData,
+    airingSchedules: adultContent
+      ? airingSchedules
+      : airingSchedules.filter((value) => filterAdultMedia(value.media)),
+  };
 };
 
 /**

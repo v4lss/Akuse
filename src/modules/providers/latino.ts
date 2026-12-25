@@ -1,10 +1,11 @@
 import AnimeAV1API from './animeav1';
 import HenaoJaraAPI from './henaojara';
 import LatAnimeAPI from './latanime';
+import { type EpisodeSource, GOOD } from './servers';
 
 /**
- * "Latino" provider: combines several Español Latino sources and
- * tries them in order for every episode:
+ * "Latino" provider: combines several Español Latino sources and tries
+ * them in order for every episode, until one has a good server:
  *   1. AnimeAV1 (DUB)  – exact match through MyAnimeList id
  *   2. LatAnime        – match by title / release year
  *   3. HenaoJara       – match by title ("... Latino" entries)
@@ -67,7 +68,9 @@ class LatinoAPI {
     isMovie: boolean = false,
   ): Promise<any | null> => {
     const [av1Match, latMatch, hjMatch] = await Promise.all([
-      av1.searchMatchInProvider(animeTitles, index, releaseYear, malId),
+      av1
+        .searchMatchInProvider(animeTitles, index, releaseYear, malId)
+        .catch(() => null),
       lat.searchMatchInProvider(animeTitles, releaseYear, isMovie),
       hj.searchMatchInProvider(animeTitles),
     ]);
@@ -91,25 +94,40 @@ class LatinoAPI {
   getEpisodeSource = async (
     providerAnimeId: string,
     episode: number,
-  ): Promise<any | null> => {
+    quick?: boolean,
+  ): Promise<EpisodeSource | null> => {
     const ids = parseId(providerAnimeId);
+    const sites = [
+      ids.av1 && (() => av1.getEpisodeSource(ids.av1!, episode, 'DUB', quick)),
+      ids.lat && (() => lat.getEpisodeSource(ids.lat!, episode, quick)),
+      ids.hj && (() => hj.getEpisodeSource(ids.hj!, episode, quick)),
+    ].filter((site) => !!site);
 
-    if (ids.av1) {
-      const source = await av1.getEpisodeSource(ids.av1, episode, 'DUB');
-      if (source) return source;
+    const found: EpisodeSource[] = [];
+    while (sites.length) {
+      const source = await sites.shift()!();
+      if (source) found.push(source);
+      if (source && (quick || source.margin >= GOOD)) break;
     }
+    const [best, ...slower] = found.sort((a, b) => b.margin - a.margin);
+    if (!best) return null;
 
-    if (ids.lat) {
-      const source = await lat.getEpisodeSource(ids.lat, episode);
-      if (source) return source;
-    }
-
-    if (ids.hj) {
-      const source = await hj.getEpisodeSource(ids.hj, episode);
-      if (source) return source;
-    }
-
-    return null;
+    return {
+      ...best,
+      // its own servers first, then the sites not asked yet
+      more: async () => {
+        const rest = (await Promise.all(sites.map((site) => site()))).filter(
+          (source) => !!source,
+        );
+        const others = await Promise.all(
+          [...slower, ...rest].map(async (source) => [
+            ...source.sources,
+            ...(await source.more()),
+          ]),
+        );
+        return [...(await best.more()), ...others.flat()];
+      },
+    };
   };
 }
 

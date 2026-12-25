@@ -28,18 +28,22 @@ const emit = (channel: string, ...args: any[]) =>
 const LATEST_RELEASE_API = 'https://api.github.com/repos/v4lss/Akuse/releases/latest';
 
 /* Discord: the texts are built here (they need the app language) */
+// Discord rejects the whole status if one text has 1 or over 128 characters
+const presenceText = (text: string, fallback: string) =>
+  text?.length > 1 ? text.slice(0, 128) : fallback;
+
 const setPresence = async (data: any = {}) => {
   const { getRandomDiscordPhrase } = await import('../modules/utils');
   invoke('set_presence', {
     activity: {
-      details: data.details || t('🌸 Watch anime without ads.'),
-      state: data.state || getRandomDiscordPhrase(),
+      details: presenceText(data.details, t('🌸 Watch anime without ads.')),
+      state: presenceText(data.state, getRandomDiscordPhrase()),
       // null: no clock (paused); undefined: counting from now
       startTimestamp:
         data.startTimestamp === null ? null : data.startTimestamp || Date.now(),
       endTimestamp: data.endTimestamp ?? null,
       largeImageKey: data.largeImageKey || 'icon',
-      largeImageText: data.largeImageText || 'akuse',
+      largeImageText: presenceText(data.largeImageText, 'Akuse'),
       smallImageKey: data.smallImageKey ?? null,
       buttons: data.buttons || [{ label: t('Download Akuse'), url: RELEASES_URL }],
       watching: !!data.watching,

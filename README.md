@@ -59,6 +59,8 @@ npm run tauri:dev
 
 Accounts use [Supabase](https://supabase.com). To use your own project, run `supabase/schema.sql` in its SQL Editor and put its URL and publishable key in `src/modules/akuseAccount.ts`. The publishable key is meant to be public; the database rules in `schema.sql` are what keep each user's data private.
 
+Animes that AniList does not have come from the `anime` table of the same project. `npm run catalog` compares AnimeAV1 with AniList and writes `supabase/anime.sql`; run that file in the SQL Editor too, and again whenever you want new ones.
+
 To build the Windows installer: `npm run tauri:build` (output in `src-tauri/target/release/bundle/nsis`).
 
 ### Publishing a release

@@ -2,7 +2,7 @@ import axios from 'axios';
 import { searchAllTitles } from './parallelSearch';
 import { load } from 'cheerio';
 
-import { extractMp4Upload, extractPixeldrain, extractVoe } from './extractors';
+import { type EpisodeSource, pickServer } from './servers';
 
 /**
  * LatAnime (https://latanime.org) – anime in Español Latino
@@ -11,7 +11,7 @@ import { extractMp4Upload, extractPixeldrain, extractVoe } from './extractors';
  *   - /buscar?q=<q>                      -> search results (title, language, year)
  *   - /ver/<slug>-episodio-<n>           -> episode page: servers (base64) + direct links
  *
- * Playback uses MP4Upload (direct .mp4), Pixeldrain (public file API) or Voe.
+ * Playback uses the fastest server that akuse's player can open (servers.ts).
  */
 
 const BASE_URL = 'https://latanime.org';
@@ -142,7 +142,8 @@ class LatAnimeAPI {
   getEpisodeSource = async (
     animeId: string,
     episode: number,
-  ): Promise<any | null> => {
+    quick?: boolean,
+  ): Promise<EpisodeSource | null> => {
     try {
       const { data: html } = await axios.get(
         `${BASE_URL}/ver/${animeId}-episodio-${episode}`,
@@ -159,37 +160,8 @@ class LatAnimeAPI {
         .map((_, element) => $(element).attr('href') ?? '')
         .get();
 
-      // 1. MP4Upload
-      const mp4upload = players.find((url: string) =>
-        url.includes('mp4upload.com'),
-      );
-      if (mp4upload) {
-        const videoUrl = await extractMp4Upload(mp4upload);
-        if (videoUrl)
-          return {
-            sources: [{ url: videoUrl, quality: 'default', isM3U8: false }],
-            subtitles: [],
-          };
-      }
-
-      // 2. Pixeldrain
-      for (const link of directLinks) {
-        const videoUrl = await extractPixeldrain(link);
-        if (videoUrl)
-          return {
-            sources: [{ url: videoUrl, quality: 'default', isM3U8: false }],
-            subtitles: [],
-          };
-      }
-
-      // 3. Voe (some series only have it besides hosts we can't play)
-      const voe = players.find((url: string) => url.includes('voe.sx'));
-      const video = voe && (await extractVoe(voe));
-      if (video)
-        return {
-          sources: [{ url: video.url, quality: 'default', isM3U8: video.isM3U8 }],
-          subtitles: [],
-        };
+      const source = await pickServer([...players, ...directLinks], quick);
+      if (source) return source;
 
       console.log(`LatAnime: no playable server for ${animeId} episode ${episode}`);
       return null;

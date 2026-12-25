@@ -5,7 +5,7 @@ export interface EpisodeHistoryEntry {
   time: number
   timestamp: number
   duration?: number
-  data: EpisodeInfo
+  data?: EpisodeInfo
 }
 
 export interface EpisodeHistoryEntries {

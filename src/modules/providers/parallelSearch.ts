@@ -20,24 +20,29 @@ export const searchAllTitles = <T,>(
 
   let running = 0;
   const waiting: (() => void)[] = [];
-  const slot = () =>
-    running < PARALLEL
-      ? Promise.resolve()
-      : new Promise<void>((resolve) => waiting.push(resolve));
+  let failed = 0;
+  // counted before any await, or every search would see a free slot
+  const slot = async () => {
+    if (running < PARALLEL) running += 1;
+    else await new Promise<void>((resolve) => waiting.push(resolve));
+  };
 
   for (const query of queries) {
     results.set(
       query,
       (async () => {
         await slot();
-        running += 1;
         try {
           return await search(query);
-        } catch {
+        } catch (error) {
+          failed += 1;
+          // every search failed: the site is down, not "no results"
+          if (failed === queries.length) throw error;
           return [];
         } finally {
-          running -= 1;
-          waiting.shift()?.();
+          const next = waiting.shift();
+          if (next) next();
+          else running -= 1;
         }
       })(),
     );

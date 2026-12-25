@@ -16,6 +16,7 @@ import { EpisodeInfo } from '../../../types/types';
 import VideoEpisodesChange from './VideoEpisodesChange';
 import VideoSettings from './VideoSettings';
 import { t } from '../../../modules/i18n';
+import { getTitle } from '../../../modules/utils';
 
 interface TopControlsProps {
   videoRef: React.RefObject<HTMLVideoElement>;
@@ -152,7 +153,7 @@ const TopControls: React.FC<
   <div className="up-controls" onClick={onClick} onDoubleClick={onDblClick}>
     <div className="left">
       <div className="info exit-video" onClick={onExit}>
-        <span className="title">{listAnimeData.media.title?.english}</span>
+        <span className="title">{getTitle(listAnimeData.media)}</span>
         <span className="back">
           <FontAwesomeIcon className="i" icon={faAngleLeft} />
           <span className="episode">

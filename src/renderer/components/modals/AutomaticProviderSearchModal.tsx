@@ -24,6 +24,7 @@ import { getTitle } from '../../../modules/utils';
 
 const modalsRoot = document.getElementById('modals-root');
 const STORE = new Store();
+const SOURCE_DOWN = 'The source is not responding. Try again in a few minutes.';
 
 const AutomaticProviderSearchModal: React.FC<{
   show: boolean;
@@ -82,8 +83,6 @@ const AutomaticProviderSearchModal: React.FC<{
       staticProvider ?? provider,
       dubbed,
     );
-    console.log(staticProvider);
-    console.log(provider);
     if (cachedResult !== null) {
       setResults([cachedResult]);
       return;
@@ -93,10 +92,17 @@ const AutomaticProviderSearchModal: React.FC<{
     setFeedbackText('');
     setLoading(true);
 
-    const providerResult = await searchAutomaticMatchInProvider(
-      listAnimeData!,
-      episode!,
-    );
+    let providerResult: any = null;
+    let failed = false;
+    try {
+      providerResult = await searchAutomaticMatchInProvider(
+        listAnimeData!,
+        episode!,
+      );
+    } catch (error) {
+      console.log(error);
+      failed = true;
+    }
     providerResult && setResults([providerResult]);
 
     setLoading(false);
@@ -104,7 +110,9 @@ const AutomaticProviderSearchModal: React.FC<{
       // usually a new episode the sites haven't uploaded yet: say so, and
       // leave the title ready for a manual search
       setFeedbackText(
-        t('This anime is not in the sources yet. New releases can take a few days to be uploaded; you can also search for it by another title.'),
+        failed
+          ? t(SOURCE_DOWN)
+          : t('This anime is not in the sources yet. New releases can take a few days to be uploaded; you can also search for it by another title.'),
       );
       setSelectedTitle(getTitle(listAnimeData!.media));
     }
@@ -120,7 +128,7 @@ const AutomaticProviderSearchModal: React.FC<{
 
     setLoading(false);
     if (!providerResults || providerResults.length === 0)
-      setFeedbackText(t('No results found.'));
+      setFeedbackText(t(providerResults ? 'No results found.' : SOURCE_DOWN));
   };
 
   // modal is opened

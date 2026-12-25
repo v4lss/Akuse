@@ -3,6 +3,7 @@ import Store from 'electron-store';
 
 import type { Media } from '../types/anilistGraphQLTypes';
 import { browserFetch } from '../tauri/http';
+import { isOwnAnime } from './ownCatalog';
 import AnimeAV1API from './providers/animeav1';
 import { getParsedAnimeTitles } from './utils';
 
@@ -203,6 +204,8 @@ export const getSpanishSynopsis = (
   translate: boolean = false,
 ): Promise<string | null> => {
   if (!media.id) return Promise.resolve(null);
+  // already in Spanish
+  if (isOwnAnime(media.id)) return Promise.resolve(media.description ?? null);
 
   const saved = (STORE.get(SAVED_KEY) ?? {}) as Record<string, string>;
   if (saved[media.id]) return Promise.resolve(saved[media.id]);

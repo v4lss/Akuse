@@ -191,6 +191,11 @@ const ES: Record<string, string> = {
   'Title: ': 'Título: ',
   'Id: ': 'Id: ',
   'New update available': 'Nueva actualización disponible',
+  "What's new": 'Novedades',
+  Fixes: 'Arreglos',
+  Note: 'Nota',
+  'The server was failing. Switched to another one.':
+    'El servidor fallaba. Se cambió a otro.',
   'Support this app!': '¡Apoya esta app!',
   'Log Out': 'Cerrar sesión',
   'Create account': 'Crear cuenta',
@@ -266,6 +271,8 @@ const ES: Record<string, string> = {
   'No results found.': 'No se encontraron resultados.',
   'This anime is not in the sources yet. New releases can take a few days to be uploaded; you can also search for it by another title.':
     'Este anime todavía no está en las fuentes. Los estrenos pueden tardar unos días en subirse; también puedes buscarlo con otro título.',
+  'The source is not responding. Try again in a few minutes.':
+    'La fuente no responde. Inténtalo de nuevo en unos minutos.',
   'Most popular': 'Más populares',
   Genre: 'Género',
   Season: 'Temporada',

@@ -1,6 +1,7 @@
 import axios from 'axios';
 
-import { extractMp4Upload, extractVoe } from './extractors';
+import { readPageData } from './devalue';
+import { type EpisodeSource, pickServer } from './servers';
 
 /**
  * AnimeAV1 (https://animeav1.com) – Spanish anime site with
@@ -12,13 +13,12 @@ import { extractMp4Upload, extractVoe } from './extractors';
  *   - /media/<slug>/__data.json               -> media info (malId, episodes)
  *   - /media/<slug>/<ep>/__data.json          -> episode embeds (SUB / DUB)
  *
- * Playback uses the MP4Upload server, whose embed page contains the
- * direct .mp4 file (played by akuse's own player).
+ * Playback uses the fastest server that akuse's own player can open
+ * (servers.ts).
  */
 
 const BASE_URL = 'https://animeav1.com';
 const CDN_URL = 'https://cdn.animeav1.com';
-const MP4UPLOAD_HOST = 'mp4upload.com';
 
 export type AnimeAV1Variant = 'SUB' | 'DUB';
 
@@ -34,75 +34,10 @@ interface AV1Embed {
   url: string;
 }
 
-/**
- * Decode SvelteKit's devalue "flattened" format:
- * values are stored in an array and objects reference others by index.
- */
-const unflatten = (data: any[]): any => {
-  const hydrated: any[] = new Array(data.length);
-
-  const hydrate = (index: number): any => {
-    if (index === -1) return undefined; // UNDEFINED
-    if (index === -3) return NaN;
-    if (index === -4) return Infinity;
-    if (index === -5) return -Infinity;
-    if (index === -6) return -0;
-    if (index < 0) return null;
-    if (index in hydrated) return hydrated[index];
-
-    const value = data[index];
-
-    if (value === null || typeof value !== 'object') {
-      hydrated[index] = value;
-    } else if (Array.isArray(value)) {
-      if (typeof value[0] === 'string') {
-        // special types: ["Date", "..."], ["Set", ...], ["Map", ...], etc.
-        const [type, ...rest] = value;
-        switch (type) {
-          case 'Date':
-            hydrated[index] = new Date(rest[0]);
-            break;
-          case 'Set':
-            hydrated[index] = new Set(rest.map(hydrate));
-            break;
-          case 'Map': {
-            const map = new Map();
-            hydrated[index] = map;
-            for (let i = 0; i < rest.length; i += 2)
-              map.set(hydrate(rest[i]), hydrate(rest[i + 1]));
-            break;
-          }
-          default:
-            hydrated[index] = rest[0];
-        }
-      } else {
-        const arr: any[] = [];
-        hydrated[index] = arr;
-        for (const i of value) arr.push(hydrate(i));
-      }
-    } else {
-      const obj: any = {};
-      hydrated[index] = obj;
-      for (const key of Object.keys(value)) obj[key] = hydrate(value[key]);
-    }
-
-    return hydrated[index];
-  };
-
-  return hydrate(0);
-};
-
 /** fetch a SvelteKit __data.json and return the merged page data */
 const fetchPageData = async (path: string): Promise<any> => {
   const { data } = await axios.get(`${BASE_URL}${path}`, { timeout: 20000 });
-
-  const result: any = {};
-  for (const node of data?.nodes ?? []) {
-    if (node?.type === 'data' && Array.isArray(node.data)) {
-      Object.assign(result, unflatten(node.data));
-    }
-  }
-  return result;
+  return readPageData(data);
 };
 
 const normalize = (title: string) =>
@@ -148,6 +83,7 @@ class AnimeAV1API {
    * Finds the AnimeAV1 entry for an AniList anime.
    * AnimeAV1 stores the MyAnimeList id, so when we know it the match is exact;
    * otherwise we fall back to title / release year matching.
+   * @throws if the site can't be reached
    */
   searchMatchInProvider = async (
     animeTitles: string[],
@@ -155,56 +91,52 @@ class AnimeAV1API {
     releaseDate: number,
     malId?: number,
   ): Promise<any | null> => {
-    try {
-      const checkedSlugs = new Set<string>();
+    const checkedSlugs = new Set<string>();
 
-      for (const animeSearch of animeTitles) {
-        if (!animeSearch) continue;
+    for (const animeSearch of animeTitles) {
+      if (!animeSearch) continue;
 
-        const results = await this.search(animeSearch);
-        if (results.length === 0) continue;
+      const results = await this.search(animeSearch);
+      if (results.length === 0) continue;
 
-        // exact match through MyAnimeList id
-        if (malId) {
-          for (const result of results.slice(0, 6)) {
-            if (checkedSlugs.has(result.slug)) continue;
-            checkedSlugs.add(result.slug);
+      // exact match through MyAnimeList id
+      if (malId) {
+        for (const result of results.slice(0, 6)) {
+          if (checkedSlugs.has(result.slug)) continue;
+          checkedSlugs.add(result.slug);
 
-            const media = await this.fetchMedia(result.slug);
-            if (media && Number(media.malId) === Number(malId))
-              return toUnifiedResult(result);
-          }
-        }
-
-        // fallback: same title
-        const target = normalize(animeSearch);
-        const sameTitle = results.filter(
-          (result) => normalize(result.title) === target,
-        );
-        const animeResult = sameTitle[index] ?? null;
-
-        if (animeResult) {
-          if (releaseDate) {
-            const media = await this.fetchMedia(animeResult.slug);
-            const year = Number(String(media?.startDate ?? '').slice(0, 4));
-            if (year && year !== releaseDate) continue;
-          }
-          return toUnifiedResult(animeResult);
+          const media = await this.fetchMedia(result.slug);
+          if (media && Number(media.malId) === Number(malId))
+            return toUnifiedResult(result);
         }
       }
 
-      return null;
-    } catch (error) {
-      console.log(error);
-      return null;
+      // fallback: same title
+      const target = normalize(animeSearch);
+      const sameTitle = results.filter(
+        (result) => normalize(result.title) === target,
+      );
+      const animeResult = sameTitle[index] ?? null;
+
+      if (animeResult) {
+        if (releaseDate) {
+          const media = await this.fetchMedia(animeResult.slug);
+          const year = Number(String(media?.startDate ?? '').slice(0, 4));
+          if (year && year !== releaseDate) continue;
+        }
+        return toUnifiedResult(animeResult);
+      }
     }
+
+    return null;
   };
 
   getEpisodeSource = async (
     animeId: string,
     episode: number,
     variant: AnimeAV1Variant,
-  ): Promise<any | null> => {
+    quick?: boolean,
+  ): Promise<EpisodeSource | null> => {
     try {
       let data = await fetchPageData(
         `/media/${animeId}/${episode}/__data.json`,
@@ -215,29 +147,11 @@ class AnimeAV1API {
 
       const embeds: AV1Embed[] = data?.embeds?.[variant] ?? [];
 
-      // MP4Upload exposes the direct .mp4 file in its embed page,
-      // so it can be played by akuse's own player.
-      // The site also lists broken "embed-undef" links: skip them.
-      const mp4upload = embeds.find(
-        (embed) =>
-          embed?.url?.includes(MP4UPLOAD_HOST) && !embed.url.includes('undef'),
+      const source = await pickServer(
+        embeds.map((embed) => embed?.url).filter(Boolean),
+        quick,
       );
-
-      const videoUrl = mp4upload && (await extractMp4Upload(mp4upload.url));
-      if (videoUrl)
-        return {
-          sources: [{ url: videoUrl, quality: 'default', isM3U8: false }],
-          subtitles: [],
-        };
-
-      // MP4Upload missing or broken (common on movies): try Voe
-      const voe = embeds.find((embed) => embed?.server === 'Voe' && embed.url);
-      const video = voe && (await extractVoe(voe.url));
-      if (video)
-        return {
-          sources: [{ url: video.url, quality: 'default', isM3U8: video.isM3U8 }],
-          subtitles: [],
-        };
+      if (source) return source;
 
       console.log(
         `AnimeAV1: no ${variant} playable server for ${animeId} episode ${episode}`,

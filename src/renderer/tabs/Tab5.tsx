@@ -72,7 +72,7 @@ const Tab5: React.FC<Tab5Props> = ({ viewerId }) => {
       const end = start + 7 * DAY;
       const all: AiringSchedule[] = [];
 
-      const cacheKey = `${start}-${viewerId}`;
+      const cacheKey = `${start}-${viewerId}-${STORE.get('adult_content')}`;
       const cached = weekCache.get(cacheKey);
       if (cached) {
         setSchedules(cached);

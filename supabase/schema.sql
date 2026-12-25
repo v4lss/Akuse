@@ -72,3 +72,33 @@ create policy "own avatar update" on storage.objects for update to authenticated
 drop policy if exists "own avatar delete" on storage.objects;
 create policy "own avatar delete" on storage.objects for delete to authenticated
   using (bucket_id = 'avatars' and (storage.foldername(name))[1] = (select auth.uid())::text);
+
+-- Animes AniList does not have, filled with `npm run catalog`. Their ids start
+-- at 1000000000 so they never clash with AniList's in anime_list.media_id.
+create table if not exists public.anime (
+  id integer primary key check (id >= 1000000000),
+  title text not null,
+  english text,
+  native text,
+  search text not null, -- lowercase titles without accents or symbols
+  description text,
+  cover text check (cover like 'https://%'),
+  banner text check (banner like 'https://%'),
+  format text check (format in ('TV', 'MOVIE', 'OVA', 'SPECIAL', 'ONA')),
+  status text check (status in ('FINISHED', 'RELEASING', 'NOT_YET_RELEASED')),
+  start_date date,
+  season text check (season in ('WINTER', 'SPRING', 'SUMMER', 'FALL')),
+  episodes integer not null default 0 check (episodes >= 0),
+  duration integer,
+  genres text[] not null default '{}',
+  is_adult boolean not null default false,
+  id_mal integer,
+  anilist_id integer -- set once AniList adds it: it leaves the search, lists keep working
+);
+
+-- everyone can read it; nobody can write to it with the app's key
+alter table public.anime enable row level security;
+drop policy if exists "public catalog" on public.anime;
+create policy "public catalog" on public.anime for select to anon, authenticated using (true);
+revoke all on public.anime from anon, authenticated;
+grant select on public.anime to anon, authenticated;

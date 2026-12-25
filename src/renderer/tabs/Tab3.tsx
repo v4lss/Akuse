@@ -10,6 +10,7 @@ import Dots from 'react-activity/dist/Dots';
 
 import { FORMATS, GENRES, SEASONS, SORTS } from '../../constants/anilist';
 import { searchFilteredAnime } from '../../modules/anilist/anilistApi';
+import { searchOwnAnimes } from '../../modules/ownCatalog';
 import { animeDataToListAnimeData } from '../../modules/utils';
 import { ListAnimeData } from '../../types/anilistAPITypes';
 import { ViewerIdContext } from '../App';
@@ -31,7 +32,6 @@ const Tab3: React.FC = () => {
   const [selectedYear, setSelectedYear] = useState('');
   const [selectedFormat, setSelectedFormat] = useState('');
   const [selectedSort, setSelectedSort] = useState('');
-  const [lastUpdate, setLastUpdate] = useState(0);
   const [hasNextPage, setHasNextPage] = useState(false);
   const [page, setPage] = useState(1);
 
@@ -102,16 +102,32 @@ const Tab3: React.FC = () => {
   const getSearchAnime = async (newSearch: boolean = false) => {
     if (!newSearch && !hasNextPage) return searchedAnime;
 
+    const searchId = searchIdRef.current;
     const requestPage = newSearch ? 1 : page;
     const result = newSearch ? [] : searchedAnime;
 
-    const anime = await searchFilteredAnime(getArgs(), viewerId, requestPage);
+    const [anime, own] = await Promise.all([
+      searchFilteredAnime(getArgs(), viewerId, requestPage),
+      // the ones AniList does not have, once: after its first page
+      newSearch
+        ? searchOwnAnimes({
+            title: selectedTitle,
+            genre: selectedGenre,
+            season: selectedSeason,
+            year: /^\d{4}$/.test(selectedYear) ? selectedYear : '',
+            format: selectedFormat,
+            adult: !!store.get('adult_content'),
+          })
+        : [],
+    ]);
     const pageInfo = anime.pageInfo as PageInfo;
 
-    setHasNextPage(pageInfo.hasNextPage);
-    setPage(requestPage + 1);
+    if (searchId === searchIdRef.current) {
+      setHasNextPage(pageInfo.hasNextPage);
+      setPage(requestPage + 1);
+    }
 
-    return result?.concat(animeDataToListAnimeData(anime));
+    return result?.concat(animeDataToListAnimeData(anime), own);
   };
 
   const handleSearchClick = async () => {
@@ -174,20 +190,26 @@ const Tab3: React.FC = () => {
     if (event.code === 'Enter') handleSearchClick();
   };
 
+  const loadingMoreRef = useRef(false);
+
   const handleScroll = async (event: any) => {
     const target: HTMLDivElement = event.target;
     const position = target.scrollTop;
     const height = target.scrollHeight - target.offsetHeight;
-    const current = Date.now() / 1000;
 
-    if(Math.floor(height - position) > 1 || current - lastUpdate < 1)
-      return;
+    if (Math.floor(height - position) > 1 || loadingMoreRef.current) return;
 
-    setLastUpdate(lastUpdate);
-
-    setSearchedAnime(
-      await getSearchAnime(),
-    );
+    loadingMoreRef.current = true;
+    const searchId = searchIdRef.current;
+    try {
+      const results = await getSearchAnime();
+      // a new search started meanwhile: its results stay
+      if (searchId === searchIdRef.current) setSearchedAnime(results);
+    } catch (error) {
+      console.log(error);
+    } finally {
+      loadingMoreRef.current = false;
+    }
   };
 
   return (

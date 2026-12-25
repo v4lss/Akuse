@@ -48,7 +48,7 @@ export const getEpisodeHistory = (
 export const setHistory = (
   newHistory: History
 ) => {
-  history = history;
+  history = newHistory;
   store.set('history', newHistory);
 }
 

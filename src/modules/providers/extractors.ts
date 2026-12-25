@@ -111,11 +111,11 @@ export const unpackJs = (html: string): string | null => {
 };
 
 /**
- * Uqload: the embed page has a packed jwplayer setup with an HLS
- * (or mp4) url. Its files must be requested without the app's
- * Referer (removed in main.ts).
+ * Players with the file in the page, plain or inside a packed script:
+ * Uqload and YourUpload. Uqload's files must be requested
+ * without the app's Referer (src-tauri/src/net/rules.rs).
  */
-export const extractUqload = async (
+export const extractPlayerPage = async (
   embedUrl: string,
 ): Promise<{ url: string; isM3U8: boolean } | null> => {
   try {

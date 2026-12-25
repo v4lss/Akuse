@@ -2,7 +2,7 @@ import axios from 'axios';
 
 import { normalizeTitle } from '../latinoCatalog';
 import { searchAllTitles } from './parallelSearch';
-import { extractMp4Upload } from './extractors';
+import { type EpisodeSource, pickServer } from './servers';
 
 /**
  * HentaiLA (https://hentaila.com) – adult (+18) anime, Spanish subtitles.
@@ -61,34 +61,33 @@ class HentaiLAAPI {
     }
   };
 
-  /** entry whose title is the same as one of the AniList titles */
+  /**
+   * entry whose title is the same as one of the AniList titles
+   * @throws if the site can't be reached
+   */
   searchMatchInProvider = async (
     animeTitles: string[],
   ): Promise<HentaiLAResult | null> => {
-    try {
-      const searchFor = searchAllTitles(animeTitles, this.search);
-      for (const animeTitle of animeTitles) {
-        if (!animeTitle) continue;
-        const target = normalizeTitle(animeTitle);
-        if (!target) continue;
+    const searchFor = searchAllTitles(animeTitles, this.search);
+    for (const animeTitle of animeTitles) {
+      if (!animeTitle) continue;
+      const target = normalizeTitle(animeTitle);
+      if (!target) continue;
 
-        const results = await searchFor(animeTitle);
-        const match = results.find(
-          (result) => normalizeTitle(result.title) === target,
-        );
-        if (match) return match;
-      }
-      return null;
-    } catch (error) {
-      console.log(error);
-      return null;
+      const results = await searchFor(animeTitle);
+      const match = results.find(
+        (result) => normalizeTitle(result.title) === target,
+      );
+      if (match) return match;
     }
+    return null;
   };
 
   getEpisodeSource = async (
     animeId: string,
     episode: number,
-  ): Promise<any | null> => {
+    quick?: boolean,
+  ): Promise<EpisodeSource | null> => {
     try {
       const { data: html } = await axios.get(
         `${BASE_URL}/media/${animeId}/${episode}`,
@@ -96,18 +95,12 @@ class HentaiLAAPI {
       );
       const embeds = [
         ...String(html).matchAll(
-          /server:"MP4Upload",url:"(https:\/\/www\.mp4upload\.com\/embed-[^"]+)"/g,
+          /server:"[^"]+",url:"(https:\/\/[^"]+)"/g,
         ),
       ].map((match) => match[1]);
 
-      for (const embed of embeds) {
-        const url = await extractMp4Upload(embed).catch(() => null);
-        if (url)
-          return {
-            sources: [{ url, quality: 'default', isM3U8: false }],
-            subtitles: [],
-          };
-      }
+      const source = await pickServer(embeds, quick);
+      if (source) return source;
 
       console.log(`HentaiLA: no playable server for ${animeId} ${episode}`);
       return null;

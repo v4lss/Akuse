@@ -1,23 +1,23 @@
 import axios from 'axios';
 
 import { normalizeTitle } from '../latinoCatalog';
-import { extractDoodstream, isDoodstream } from './extractors';
 import { searchAllTitles } from './parallelSearch';
+import { type EpisodeSource, pickServer } from './servers';
 
 /**
- * LatinoHentai (https://latinohentai.com) – adult (+18) anime, with
- * "... Audio Latino" entries (Latin Spanish dub). WordPress + DooPlay:
+ * LatinoHentai (https://latinohentai.com) – adult (+18) anime, some of it
+ * dubbed in Latin Spanish:
  *
- *   - /?s=<q>                          -> /hentai/<slug>/ links
- *   - /hentai/<slug>/                  -> its /episodio/... links
- *   - POST /wp-admin/admin-ajax.php    -> one embed per player option
- *     action=doo_player_ajax&post=<id>&nume=<n>&type=tv
+ *   - /buscar.php?q=<q>   -> /hentai/<slug> cards
+ *   - /hentai/<slug>      -> one /ver/... link per episode (data-ep-num)
+ *   - /ver/<episode>      -> its servers, grouped by language (data-lang:
+ *                            "lat" dub; others are subtitles, raw or "pv",
+ *                            a trailer)
  *
- * Playback uses Doodstream (direct mp4).
+ * Playback uses direct files, Doodstream (mp4) or Voe.
  */
 
 const BASE_URL = 'https://latinohentai.com';
-const MAX_OPTIONS = 4;
 
 export interface LatinoHentaiResult {
   id: string;
@@ -32,25 +32,37 @@ const comparable = (title: string) =>
 const decode = (text: string) =>
   text
     .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"');
+    .replace(/&quot;/g, '"')
+    .replace(/&amp;/g, '&');
+
+/** servers of the Latin Spanish dub in an episode page */
+const dubbedServers = (html: string) =>
+  html
+    .split(/(?=data-lang=")/)
+    .filter((block) => block.startsWith('data-lang="lat"'))
+    .flatMap((block) => [
+      ...block.matchAll(
+        /data-embed-url="([^"]+)"[^>]*?data-server-type="([^"]+)"/g,
+      ),
+    ])
+    .map(([, url, type]) => ({ url: decode(url), direct: type === 'direct' }));
 
 class LatinoHentaiAPI {
   search = async (query: string): Promise<LatinoHentaiResult[]> => {
     const { data: html } = await axios.get(
-      `${BASE_URL}/?s=${encodeURIComponent(query)}`,
+      `${BASE_URL}/buscar.php?q=${encodeURIComponent(query)}`,
       { timeout: 20000, responseType: 'text' },
     );
 
     const results = new Map<string, LatinoHentaiResult>();
     const regex =
-      /<a href="https:\/\/latinohentai\.com\/hentai\/([a-z0-9-]+-audio-latino)\/">([^<]+)<\/a>/g;
+      /<a href="\/hentai\/([a-z0-9-]+)" class="lh-list-item">(?:(?!<\/a>)[\s\S])*?<h3[^>]*>([^<]+)<\/h3>/g;
     for (const [, slug, title] of String(html).matchAll(regex)) {
       if (!results.has(slug))
         results.set(slug, {
           id: slug,
           title: decode(title).trim(),
-          url: `${BASE_URL}/hentai/${slug}/`,
+          url: `${BASE_URL}/hentai/${slug}`,
         });
     }
     return [...results.values()];
@@ -67,7 +79,7 @@ class LatinoHentaiAPI {
     }
   };
 
-  /** latino entry whose title is the same as one of the AniList titles */
+  /** entry whose title is the same as one of the AniList titles */
   searchMatchInProvider = async (
     animeTitles: string[],
   ): Promise<LatinoHentaiResult | null> => {
@@ -94,56 +106,31 @@ class LatinoHentaiAPI {
   getEpisodeSource = async (
     animeId: string,
     episode: number,
-  ): Promise<any | null> => {
+    quick?: boolean,
+  ): Promise<EpisodeSource | null> => {
     try {
-      const { data: page } = await axios.get(`${BASE_URL}/hentai/${animeId}/`, {
-        timeout: 20000,
-        responseType: 'text',
-      });
-      const episodeUrl = [
-        ...String(page).matchAll(
-          /href='(https:\/\/latinohentai\.com\/episodio\/[a-z0-9-]+\/)'/g,
-        ),
-      ]
-        .map((match) => match[1])
-        .find((url) =>
-          new RegExp(`-0*${episode}-audio-latino/$`).test(url),
-        );
-      if (!episodeUrl) return null;
-
-      const { data: episodePage } = await axios.get(episodeUrl, {
-        timeout: 20000,
-        responseType: 'text',
-      });
-      const post = String(episodePage).match(/data-post='(\d+)'/)?.[1];
-      if (!post) return null;
-
-      for (let option = 1; option <= MAX_OPTIONS; option += 1) {
-        const { data } = await axios
-          .post(
-            `${BASE_URL}/wp-admin/admin-ajax.php`,
-            new URLSearchParams({
-              action: 'doo_player_ajax',
-              post,
-              nume: String(option),
-              type: 'tv',
-            }).toString(),
-            {
+      const get = async (path: string) =>
+        String(
+          (
+            await axios.get(`${BASE_URL}${path}`, {
               timeout: 20000,
-              headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-            },
-          )
-          .catch(() => ({ data: null }));
-        const embed: string | undefined = data?.embed_url;
-        if (!embed || !isDoodstream(embed)) continue;
+              responseType: 'text',
+            })
+          ).data,
+        );
 
-        const url = await extractDoodstream(embed).catch(() => null);
-        if (url)
-          return {
-            sources: [{ url, quality: 'default', isM3U8: false }],
-            subtitles: [],
-          };
-      }
+      const episodePath = (await get(`/hentai/${animeId}`)).match(
+        new RegExp(`href="(/ver/[^"]+)"[^>]*data-ep-num="${episode}"`),
+      )?.[1];
+      if (!episodePath) return null;
+
+      const source = await pickServer(
+        dubbedServers(await get(episodePath)).map(({ url, direct }) =>
+          direct ? { url, isM3U8: false } : url,
+        ),
+        quick,
+      );
+      if (source) return source;
 
       console.log(`LatinoHentai: no playable server for ${animeId} ${episode}`);
       return null;

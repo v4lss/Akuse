@@ -21,11 +21,16 @@ import {
 } from '../../../modules/anilist/anilistApi';
 import AniSkip from '../../../modules/aniskip';
 import { getAnimeHistory, setAnimeHistory } from '../../../modules/history';
+import { findMatch } from '../../../modules/latinoAvailability';
 import { getSourceFromProvider } from '../../../modules/providers/api';
+import type { EpisodeSource } from '../../../modules/providers/servers';
+import { getActiveSource } from '../../../modules/sourceOverride';
 import {
+  formatTime,
   getAvailableEpisodes,
   getRandomDiscordPhrase,
   getSequel,
+  getTitle,
 } from '../../../modules/utils';
 import { ListAnimeData } from '../../../types/anilistAPITypes';
 import { SkipEvent, SkipEventTypes } from '../../../types/aniskipTypes';
@@ -82,6 +87,8 @@ const VideoPlayer: React.FC<{
   const containerRef = useRef<HTMLDivElement>(null);
 
   const [hlsData, setHlsData] = useState<Hls>();
+  const hlsRef = useRef<Hls>();
+  useEffect(() => () => hlsRef.current?.destroy(), []);
 
   // const [title, setTitle] = useState<string>(animeTitle); // may be needed in future features
   const [episodeNumber, setEpisodeNumber] = useState<number>(0);
@@ -90,6 +97,8 @@ const VideoPlayer: React.FC<{
   const [progressUpdated, setProgressUpdated] = useState<boolean>(false);
   const [activity, setActivity] = useState<boolean>(false);
   const [listAnime, setListAnime] = useState<ListAnimeData>(listAnimeData);
+  // set after moving on to the sequel, which is another entry in the source
+  const [sequelProviderId, setSequelProviderId] = useState<string>();
   const [episodeList, setEpisodeList] = useState<EpisodeInfo[] | undefined>(
     episodesInfo,
   );
@@ -116,18 +125,28 @@ const VideoPlayer: React.FC<{
 
     const video = videoRef.current;
     const duration = video?.duration ?? 0;
-    if (video && !video.paused && Number.isFinite(duration) && duration > 0) {
-      const startTimestamp = Date.now() - video.currentTime * 1000;
+    const loaded = !!video && Number.isFinite(duration) && duration > 0;
+    if (
+      loaded &&
+      !video.paused &&
+      video.readyState > video.HAVE_CURRENT_DATA
+    ) {
+      const { currentTime, playbackRate } = video;
+      const startTimestamp = Date.now() - (currentTime / playbackRate) * 1000;
       ipcRenderer.send('update-presence', {
         ...base,
         startTimestamp,
-        endTimestamp: startTimestamp + duration * 1000,
+        endTimestamp: startTimestamp + (duration / playbackRate) * 1000,
       });
     } else {
-      // paused or still loading: no running clock
+      // paused or loading: Discord can't freeze its bar, so it is replaced
+      // by the time the video is at
+      const at = loaded
+        ? `${formatTime(video.currentTime)} / ${formatTime(duration)} · `
+        : '';
       ipcRenderer.send('update-presence', {
         ...base,
-        state: `⏸ ${base.state}`.slice(0, 128),
+        state: `⏸ ${at}${base.state}`.slice(0, 128),
         startTimestamp: null,
       });
     }
@@ -158,7 +177,7 @@ const VideoPlayer: React.FC<{
       }).slice(0, 128),
       state: state.slice(0, 128),
       largeImageKey: listAnime.media.coverImage?.large || 'akuse',
-      largeImageText: listAnime.media.title?.english || 'Akuse',
+      largeImageText: getTitle(listAnime.media),
       smallImageKey: 'icon',
       buttons: [
         {
@@ -291,40 +310,91 @@ const VideoPlayer: React.FC<{
     };
   }, [handleVideoPlayerKeydown]);
 
-  useEffect(() => {
+  const handleSeeked = () => {
+    onChangeLoading(false);
+    handleHistoryUpdate();
+    setSkipEvent(skipEvent + ' '); /* little hacky but it'll do for now. */
+    setPreviousSkipEvent('');
+    handleSkipEvents();
+    if (!videoRef.current?.paused) setPlaying(true);
+  };
+
+  const handleWaiting = () => {
+    onChangeLoading(true);
+    setPlaying(false);
+    sendPresence();
+
+    if (videoRef.current?.seeking) return watchForStall();
+    const now = Date.now();
+    stallsRef.current = stallsRef.current
+      .filter((time) => now - time < 120000)
+      .concat(now);
+    // it keeps stopping, even if it comes back each time
+    if (stallsRef.current.length >= 4) switchServer(true);
+    else watchForStall();
+  };
+
+  // the other servers of this episode, for when the one in use stalls
+  const serversRef = useRef<{
+    more?: () => Promise<IVideo[]>;
+    left?: Promise<IVideo[]>;
+    subtitles?: ISubtitle[];
+  }>({});
+  const stallsRef = useRef<number[]>([]);
+  const stallTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  useEffect(
+    () => () => {
+      clearTimeout(stallTimerRef.current);
+      serversRef.current = {};
+    },
+    [],
+  );
+
+  const watchForStall = (seconds: number = 10) => {
+    clearTimeout(stallTimerRef.current);
+    stallTimerRef.current = setTimeout(() => {
+      const video = videoRef.current;
+      // paused by the user: leave it alone
+      if (!video || (video.paused && video.readyState > 0)) return;
+      if (video.readyState <= video.HAVE_CURRENT_DATA) switchServer(true);
+    }, seconds * 1000);
+  };
+
+  /** plays the episode from its next server, at the same minute */
+  const switchServer = async (slow: boolean): Promise<boolean> => {
+    clearTimeout(stallTimerRef.current);
+    stallsRef.current = [];
+    const servers = serversRef.current;
+    servers.left ??= servers.more?.().catch(() => []);
+    const left = await servers.left;
+    // meanwhile the player was closed or another episode started
     const video = videoRef.current;
-    const handleSeeked = () => {
-      // console.log('seeked');
-      onChangeLoading(false);
-      handleHistoryUpdate();
-      setSkipEvent(skipEvent + ' '); /* little hacky but it'll do for now. */
-      setPreviousSkipEvent('');
-      handleSkipEvents();
-      if (!video?.paused) setPlaying(true);
-    };
+    if (servers !== serversRef.current || !video) return true;
+    // or it was paused: a new server would start playing
+    if (slow && video.paused && video.readyState > 0) return true;
 
-    const handleWaiting = () => {
-      // console.log('waiting');
-      onChangeLoading(true);
-      setPlaying(false);
-    };
+    const next = left?.[0];
+    // one slower than the episode needs would stall too
+    if (!next || (slow && Number(next.margin) < 1)) return false;
+    left.shift();
 
-    if (video) {
-      video.addEventListener('seeked', handleSeeked);
-      video.addEventListener('waiting', handleWaiting);
-
-      return () => {
-        video.removeEventListener('seeked', handleSeeked);
-        video.removeEventListener('waiting', handleWaiting);
-      };
-    }
-  }, []);
+    const time = video.currentTime;
+    toast(t('The server was failing. Switched to another one.'), {
+      duration: 4000,
+    });
+    playSource(next, undefined, servers.subtitles, time);
+    return true;
+  };
 
   useEffect(() => {
     onChangeLoading(loading);
   }, [loading]);
 
-  const getSkipEvents = async (episode: number, video: IVideo) => {
+  const getSkipEvents = async (
+    episode: number,
+    video: IVideo,
+    media = listAnime.media,
+  ) => {
     const duration = videoRef.current?.duration;
 
     if (video && video.skipEvents) {
@@ -368,7 +438,7 @@ const VideoPlayer: React.FC<{
 
     setSkipEvents(
       await AniSkip.getSkipEvents(
-        listAnime.media.idMal as number,
+        media.idMal as number,
         episode ?? episodeNumber ?? animeEpisodeNumber,
         Number.isNaN(duration) ? 0 : duration,
       ),
@@ -378,6 +448,10 @@ const VideoPlayer: React.FC<{
   useEffect(() => {
     if (source !== null) {
       const bestVideo = getBestQualityVideo(source.sources);
+      serversRef.current = {
+        more: (source as EpisodeSource).more,
+        subtitles: source.subtitles,
+      };
       playSource(bestVideo, source.headers, source.subtitles);
 
       // resume from tracked progress
@@ -407,7 +481,7 @@ const VideoPlayer: React.FC<{
       setShowPreviousEpisodeButton(canPreviousEpisode(animeEpisodeNumber));
       getSkipEvents(animeEpisodeNumber, bestVideo);
     }
-  }, [source, listAnime]);
+  }, [source]);
 
   const setSubtitleTrack = (subtitleTrack: ISubtitle) => {
     if (!videoRef.current) return;
@@ -443,11 +517,19 @@ const VideoPlayer: React.FC<{
 
   const playSource = (
     video: IVideo,
-    headers?: any,
+    sourceHeaders?: any,
     subtitles?: ISubtitle[],
+    startTime?: number,
   ) => {
+    hlsRef.current?.destroy();
+    hlsRef.current = undefined;
+    setHlsData(undefined);
+    stallsRef.current = [];
+    watchForStall(15);
+    const headers = video?.headers ?? sourceHeaders;
+
     if (video?.isM3U8) {
-      playHlsVideo(video, headers, subtitles);
+      playHlsVideo(video, headers, subtitles, startTime);
     } else {
       if (videoRef.current) {
         // direct files (mp4): start playing once the metadata is loaded
@@ -457,6 +539,7 @@ const VideoPlayer: React.FC<{
           { once: true },
         );
         videoRef.current.src = proxify(video.url, refererOf(headers));
+        if (startTime) videoRef.current.currentTime = startTime;
       }
     }
   };
@@ -465,14 +548,22 @@ const VideoPlayer: React.FC<{
     video: IVideo,
     headers?: any,
     subtitles?: ISubtitle[],
+    startTime?: number,
   ) => {
     const url = video.url;
     try {
       if (Hls.isSupported() && videoRef.current) {
         const referer = refererOf(headers);
         var hls = new Hls({
+          startPosition: startTime || -1,
+          // load further ahead than the default 30 s
+          maxBufferLength: 90,
           // playlists and segments through the Rust proxy (CORS, Referer)
           xhrSetup: (xhr, url) => xhr.open('GET', proxify(url, referer), true),
+        });
+        hlsRef.current = hls;
+        hls.on(Hls.Events.ERROR, (_event, data) => {
+          if (data.fatal) handleVideoError();
         });
         hls.loadSource(url);
         if (
@@ -518,7 +609,8 @@ const VideoPlayer: React.FC<{
   const handleHistoryUpdate = () => {
     const video = videoRef.current;
     const cTime = video?.currentTime;
-    if (cTime === undefined) return;
+    // nothing loaded or played yet: keep the position saved before
+    if (!cTime || !video?.duration) return;
 
     const animeId = (listAnime.media.id ||
       (listAnime.media.mediaListEntry &&
@@ -535,7 +627,7 @@ const VideoPlayer: React.FC<{
       time: cTime,
       timestamp: Date.now(),
       duration: video?.duration,
-      data: (episodeList as EpisodeInfo[])[episodeNumber],
+      data: episodeList?.[episodeNumber],
     };
 
     setAnimeHistory(entry);
@@ -572,12 +664,13 @@ const VideoPlayer: React.FC<{
 
   const togglePlayingWithoutPropagation = (event: any) => {
     if (event.target !== event.currentTarget) return;
-    playing ? pauseVideo() : playVideo();
+    togglePlaying();
   };
 
+  // `playing` is also false while it loads, and pausing must work then too
   const togglePlaying = () => {
     try {
-      playing ? pauseVideo() : playVideo();
+      videoRef.current?.paused ? playVideo() : pauseVideo();
     } catch (error) {
       console.log(error);
     }
@@ -604,24 +697,27 @@ const VideoPlayer: React.FC<{
 
     const status = listAnime.media.mediaListEntry?.status;
     const savedProgress = listAnime.media.mediaListEntry?.progress ?? 0;
+    // an episode left halfway is not watched yet
+    const progress = completed ? episodeNumber : episodeNumber - 1;
     // never lower the progress when rewatching an older episode
     const lowersProgress =
-      (status === 'CURRENT' || status === 'PAUSED') &&
-      episodeNumber <= savedProgress;
+      status === 'CURRENT' || status === 'PAUSED'
+        ? progress <= savedProgress
+        : (status === 'COMPLETED' || status === 'REPEATING') && !completed;
 
     if ((STORE.get('logged') as boolean) && !lowersProgress) {
       switch (status) {
         case 'CURRENT': {
-          updateAnimeProgress(listAnime.media.id!, episodeNumber);
+          updateAnimeProgress(listAnime.media.id!, progress);
           break;
         }
         case 'REPEATING':
         case 'COMPLETED': {
           updateAnimeFromList(
             listAnime.media.id,
-            'REWATCHING',
+            'REPEATING',
             undefined,
-            episodeNumber,
+            progress,
           );
           break;
         }
@@ -630,14 +726,14 @@ const VideoPlayer: React.FC<{
             listAnime.media.id,
             'CURRENT',
             undefined,
-            episodeNumber,
+            progress,
           );
         }
       }
     }
 
     setProgressUpdated(true);
-    onLocalProgressChange(completed ? episodeNumber : episodeNumber - 1);
+    onLocalProgressChange(progress);
   };
 
   const handleSkipEvents = () => {
@@ -789,7 +885,17 @@ const VideoPlayer: React.FC<{
     }
   };
 
+  const handleVideoError = async () => {
+    // the source gave a link to a file that no longer exists
+    if (await switchServer(false)) return;
+    onChangeLoading(false);
+    toast.error(t('This video could not be loaded. Try the other language.'), {
+      duration: 6000,
+    });
+  };
+
   const handleExit = async () => {
+    handleHistoryUpdate();
     if (document.fullscreenElement) {
       setFullscreen(false);
       document.exitFullscreen();
@@ -877,40 +983,34 @@ const VideoPlayer: React.FC<{
     onChangeLoading(true);
 
     const sequel = getSequel(listAnime.media);
-    const episodeCount = getEpisodeCount();
+    const lastEpisode =
+      getAvailableEpisodes(listAnime.media) ?? getEpisodeCount();
 
     let episodeToPlay = episode || episodeNumber;
     let episodes = episodeList;
     let anime = listAnime;
+    let providerId = sequelProviderId ?? providerAnimeId;
+    let source: ISource | null = null;
 
-    console.log({ episodeCount, episodeToPlay });
-
-    if (episodeCount < episodeToPlay && sequel) {
-      const animeId = sequel.id;
-      const media = await getAnimeInfo(sequel.id);
-
-      anime = {
-        id: null,
-        mediaId: null,
-        progress: null,
-        media: media,
-      };
-      setListAnime(anime);
-
-      episodeToPlay = 1;
-      animeEpisodeNumber = 1;
-
-      const data = await axios.get(`${EPISODES_INFO_URL}${animeId}`);
-
-      if (data.data && data.data.episodes) {
-        episodes = data.data.episodes;
-        setEpisodeList(episodes);
-        translateEpisodeSummaries(animeId!, data.data.episodes, (first) =>
-            setEpisodeList(first as unknown as EpisodeInfo[]),
-          )
-            .then((spanish) => setEpisodeList(spanish as unknown as EpisodeInfo[]))
-            .catch(() => {});
+    try {
+      if (sequel && lastEpisode && episodeToPlay > lastEpisode) {
+        anime = {
+          id: null,
+          mediaId: null,
+          progress: null,
+          media: await getAnimeInfo(sequel.id),
+        };
+        episodeToPlay = 1;
+        providerId = (await findMatch(anime, getActiveSource()))?.id;
+        episodes = await axios
+          .get(`${EPISODES_INFO_URL}${sequel.id}`)
+          .then(({ data }) => data?.episodes)
+          .catch(() => undefined);
       }
+      if (providerId)
+        source = await getSourceFromProvider(providerId, episodeToPlay);
+    } catch (error) {
+      console.log(error);
     }
 
     var previousTime = 0;
@@ -921,7 +1021,7 @@ const VideoPlayer: React.FC<{
       playSource(video, headers, subtitles);
 
       setEpisodeNumber(episodeToPlay);
-      getSkipEvents(episodeToPlay, video);
+      getSkipEvents(episodeToPlay, video, anime.media);
       setEpisodeTitle(
         episodes
           ? (episodes[episodeToPlay]?.title?.en ??
@@ -932,7 +1032,7 @@ const VideoPlayer: React.FC<{
         episodes ? (episodes[episodeToPlay]?.summary ?? '') : '',
       );
       // loadSource(value.url, value.isM3U8 ?? false);
-      setShowNextEpisodeButton(canNextEpisode(episodeToPlay));
+      setShowNextEpisodeButton(canNextEpisode(episodeToPlay, anime.media));
       setShowPreviousEpisodeButton(canPreviousEpisode(episodeToPlay));
       setProgressUpdated(false);
 
@@ -946,7 +1046,6 @@ const VideoPlayer: React.FC<{
       onChangeLoading(false);
     };
 
-    const source = await getSourceFromProvider(providerAnimeId!, episodeToPlay);
     if (!source) {
       toast(t('Source not found.'), {
         style: {
@@ -960,9 +1059,29 @@ const VideoPlayer: React.FC<{
       return false;
     }
 
-    const bestVideo = getBestQualityVideo(source.sources);
+    if (anime !== listAnime) {
+      setListAnime(anime);
+      setSequelProviderId(providerId);
+      setEpisodeList(episodes);
+      if (episodes)
+        translateEpisodeSummaries(
+          anime.media.id!,
+          episodes as unknown as Record<string, EpisodeInfo>,
+          (first) => setEpisodeList(first as unknown as EpisodeInfo[]),
+        )
+          .then((spanish) =>
+            setEpisodeList(spanish as unknown as EpisodeInfo[]),
+          )
+          .catch(() => {});
+    }
 
-    setData(bestVideo, source.headers);
+    const bestVideo = getBestQualityVideo(source.sources);
+    serversRef.current = {
+      more: (source as EpisodeSource).more,
+      subtitles: source.subtitles,
+    };
+
+    setData(bestVideo, source.headers, source.subtitles);
     return true;
   };
 
@@ -970,13 +1089,16 @@ const VideoPlayer: React.FC<{
     return episode !== 1;
   };
 
-  const canNextEpisode = (episode: number): boolean => {
+  const canNextEpisode = (
+    episode: number,
+    media = listAnime.media,
+  ): boolean => {
     // a movie has no next episode (its sequel is a separate title)
-    if (listAnime.media.format === 'MOVIE') return false;
-    const hasNext = episode !== getAvailableEpisodes(listAnime.media);
+    if (media.format === 'MOVIE') return false;
+    const hasNext = episode !== getAvailableEpisodes(media);
 
     if (!hasNext) {
-      const sequel = getSequel(listAnime.media);
+      const sequel = getSequel(media);
 
       if (!sequel) return false;
       return getAvailableEpisodes(sequel) !== null;
@@ -1002,7 +1124,7 @@ const VideoPlayer: React.FC<{
   return ReactDOM.createPortal(
     show && (
       <>
-        <div className="player-backdrop" />
+        <div className="player-backdrop" onClick={handleExit} />
         <div
           className={`container ${fullscreen ? 'fullscreen' : ''} ${showControls ? 'show-controls' : ''} ${showPauseInfo ? 'show-pause-info' : ''}`}
           onMouseMove={handleMouseMove}
@@ -1012,7 +1134,7 @@ const VideoPlayer: React.FC<{
             <div className="content">
               <h1 className="you-are-watching">{t('You are watching')}</h1>
               <h1 id="pause-info-anime-title">
-                {listAnime.media.title?.english}
+                {getTitle(listAnime.media)}
               </h1>
               <h1 id="pause-info-episode-title">{episodeTitle}</h1>
               <h1 id="pause-info-episode-description">{episodeDescription}</h1>
@@ -1103,18 +1225,19 @@ const VideoPlayer: React.FC<{
               handleVideoPause();
               sendPresence();
             }}
-            onPlaying={sendPresence}
-            onSeeked={sendPresence}
+            onPlaying={() => {
+              clearTimeout(stallTimerRef.current);
+              sendPresence();
+            }}
+            onRateChange={sendPresence}
+            onSeeked={() => {
+              handleSeeked();
+              sendPresence();
+            }}
+            onWaiting={handleWaiting}
             onLoadedMetadata={sendPresence}
             onEnded={handleVideoEnd}
-            onError={() => {
-              // the source gave a link to a file that no longer exists
-              onChangeLoading(false);
-              toast.error(
-                t('This video could not be loaded. Try the other language.'),
-                { duration: 6000 },
-              );
-            }}
+            onError={handleVideoError}
             crossOrigin="anonymous"
           ></video>
         </div>

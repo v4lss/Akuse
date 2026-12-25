@@ -5,6 +5,7 @@ import React, { ChangeEvent, useContext, useEffect, useState } from 'react';
 import { Toaster } from 'react-hot-toast';
 
 import { getViewerInfo } from '../../modules/anilist/anilistApi';
+import { setHistory } from '../../modules/history';
 import { getOptions, makeRequest } from '../../modules/requests';
 import { AuthContext } from '../App';
 import Heading from '../components/Heading';
@@ -174,7 +175,7 @@ const Tab4: React.FC<{ viewerId: number | null }> = ({ viewerId }) => {
   };
 
   const handleClearHistory = () => {
-    STORE.set('history', { entries: {} });
+    setHistory({ entries: {} });
     setClearHistory(!clearHistory);
   };
 
@@ -234,7 +235,7 @@ const Tab4: React.FC<{ viewerId: number | null }> = ({ viewerId }) => {
   };
 
   const handleShowDurationChange = () => {
-    STORE.set('dubbed', !showDuration);
+    STORE.set('show_duration', !showDuration);
     setShowDuration(!showDuration);
   };
 

@@ -36,12 +36,18 @@ export const setDefaultStoreVariables = () => {
   if (STORE.has('fallback_source')) STORE.delete('fallback_source');
 
   // "Latino" gained new sources (HenaoJara): forget its remembered
-  // matches once, so every anime is searched again in all of them
-  const LATINO_SOURCES_VERSION = 2;
-  if (((STORE.get('latino_sources_version') as number) ?? 1) < LATINO_SOURCES_VERSION) {
+  // matches once, so every anime is searched again in all of them.
+  // Version 3: LatinoHentai changed all its addresses
+  const LATINO_SOURCES_VERSION = 3;
+  const version = (STORE.get('latino_sources_version') as number) ?? 1;
+  if (version < LATINO_SOURCES_VERSION) {
     const cache = (STORE.get('provider_match_cache') ?? {}) as Record<string, any>;
     for (const key of Object.keys(cache))
-      if (key.includes('-LATINO-')) delete cache[key];
+      if (
+        key.includes('-LATINOHENTAI-') ||
+        (version < 2 && key.includes('-LATINO-'))
+      )
+        delete cache[key];
     STORE.set('provider_match_cache', cache);
     STORE.set('latino_sources_version', LATINO_SOURCES_VERSION);
   }

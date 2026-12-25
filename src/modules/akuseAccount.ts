@@ -35,7 +35,9 @@ const rows = new Map<number, Row>();
 let loaded: Promise<void> | null = null;
 
 const userId = async () => {
-  const { data } = await supabase.auth.getSession();
+  const { data, error } = await supabase.auth.getSession();
+  // could not renew it (no connection): keep the user logged in
+  if (error) throw error;
   if (!data.session) {
     // the session expired or was revoked: back to logged out
     logOut();

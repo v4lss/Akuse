@@ -48,3 +48,35 @@
   background-color: var(--font-3);
   border-radius: var(--border-radius) 0 0 var(--border-radius);
 }
+
+.modal-page-wrapper .auto-update-modal-content .release-notes {
+  max-height: min(300px, 40vh);
+  overflow-y: auto;
+  padding: 14px 16px;
+  background-color: var(--color-2);
+  border-radius: var(--border-radius);
+  line-height: 1.45;
+}
+
+.modal-page-wrapper .auto-update-modal-content .release-notes:focus-visible {
+  outline: 2px solid var(--font-3);
+}
+
+.modal-page-wrapper .auto-update-modal-content .release-notes section + section {
+  margin-top: 14px;
+}
+
+.modal-page-wrapper .auto-update-modal-content .release-notes h2 {
+  margin-bottom: 6px;
+  color: var(--font-2);
+  font-size: 1.05rem;
+}
+
+.modal-page-wrapper .auto-update-modal-content .release-notes ul {
+  padding-left: 18px;
+  list-style: disc;
+}
+
+.modal-page-wrapper .auto-update-modal-content .release-notes li + li {
+  margin-top: 4px;
+}

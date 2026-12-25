@@ -60,7 +60,7 @@ const check = async (
 ): Promise<boolean> => {
   try {
     const match = await findMatch(listAnimeData, provider);
-    return !!match && !!(await getSourceFromProvider(match.id, 1, provider));
+    return !!match && !!(await getSourceFromProvider(match.id, 1, provider, true));
   } catch (error) {
     console.log(error);
     return false;

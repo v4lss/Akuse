@@ -370,9 +370,14 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
   const isLatinoSource = () =>
     getActiveSource() === sourceFor('LATINO', adult);
 
+  // the latest play request: closing the player or choosing another episode
+  // while one loads must not open the old one later
+  const playRequestRef = useRef(0);
+
   // episode clicked: find the series in the source and play it right away;
   // the search window only opens when the series is not found at all
   const searchMatch = async (episode: number) => {
+    const request = ++playRequestRef.current;
     startedRef.current = true;
     setAnimeEpisodeNumber(episode);
     if (trailerRef.current) trailerRef.current.pause();
@@ -382,6 +387,7 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
     const match = await findMatch(listAnimeData, getActiveSource()).catch(
       () => null,
     );
+    if (request !== playRequestRef.current) return;
     if (match) {
       playEpisode(match.id, episode);
       return;
@@ -400,6 +406,7 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
     provAnimeId: string,
     episode: number = animeEpisodeNumber,
   ) => {
+    const request = ++playRequestRef.current;
     if (trailerRef.current) trailerRef.current.pause();
     setShowPlayer(true);
     setLoading(true);
@@ -407,6 +414,7 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
     const video = await getSourceFromProvider(provAnimeId, episode).catch(
       () => null,
     );
+    if (request !== playRequestRef.current) return;
     if (!video) {
       setLoading(false);
       setShowPlayer(false);
@@ -444,6 +452,7 @@ const AnimeModal: React.FC<AnimeModalProps> = ({
   };
 
   const handlePlayerClose = () => {
+    playRequestRef.current += 1;
     try {
       // if (trailerRef.current) trailerRef.current.play();
       setShowPlayer(false);

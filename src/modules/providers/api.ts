@@ -71,16 +71,18 @@ export const getSourceFromProvider = async (
   providerAnimeId: string,
   episode: number,
   source: string = getActiveSource(),
+  /** only find out whether it can be played, without testing the servers */
+  quick: boolean = false,
 ) => {
   switch (source) {
     case 'LATINO':
-      return new LatinoAPI().getEpisodeSource(providerAnimeId, episode);
+      return new LatinoAPI().getEpisodeSource(providerAnimeId, episode, quick);
     case 'ANIMEAV1_SUB':
-      return new AnimeAV1API().getEpisodeSource(providerAnimeId, episode, 'SUB');
+      return new AnimeAV1API().getEpisodeSource(providerAnimeId, episode, 'SUB', quick);
     case 'HENTAILA':
-      return new HentaiLAAPI().getEpisodeSource(providerAnimeId, episode);
+      return new HentaiLAAPI().getEpisodeSource(providerAnimeId, episode, quick);
     case 'LATINOHENTAI':
-      return new LatinoHentaiAPI().getEpisodeSource(providerAnimeId, episode);
+      return new LatinoHentaiAPI().getEpisodeSource(providerAnimeId, episode, quick);
   }
   return null;
 };
