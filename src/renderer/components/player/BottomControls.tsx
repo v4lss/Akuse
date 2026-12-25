@@ -149,7 +149,6 @@ const BottomControls: React.FC<BottomControlsProps> = ({
     }
   }, [currentTime, duration, buffered]);
 
-  // failed attempt to improve performance, gonna keep it here
   const updateTimeOnDragVisually = (event: MouseEvent) => {
     if (!videoTimelineRef.current || !duration) return;
 
@@ -174,7 +173,7 @@ const BottomControls: React.FC<BottomControlsProps> = ({
   const updateTimeOnDrag = (event: MouseEvent) => {
     const newTime = updateTimeOnDragVisually(event);
 
-    if (!videoRef.current || !newTime) return;
+    if (!videoRef.current || newTime === undefined) return;
     videoRef.current.currentTime = newTime;
   };
 
@@ -185,16 +184,18 @@ const BottomControls: React.FC<BottomControlsProps> = ({
   const handleMouseDown = (event: React.MouseEvent) => {
     setIsDragging(true);
     pauseVideo();
-    updateTimeOnDrag(event.nativeEvent);
+    updateTimeOnDragVisually(event.nativeEvent);
 
-    window.addEventListener('mousemove', updateTimeOnDrag);
+    // the video only jumps on release: each jump is a new request to the server
+    window.addEventListener('mousemove', updateTimeOnDragVisually);
     window.addEventListener('mouseup', stopDrag);
   };
 
-  const stopDrag = () => {
+  const stopDrag = (event: MouseEvent) => {
+    updateTimeOnDrag(event);
     setIsDragging(false);
 
-    window.removeEventListener('mousemove', updateTimeOnDrag);
+    window.removeEventListener('mousemove', updateTimeOnDragVisually);
     window.removeEventListener('mouseup', stopDrag);
   };
 

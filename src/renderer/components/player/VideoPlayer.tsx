@@ -313,7 +313,44 @@ const VideoPlayer: React.FC<{
     };
   }, [handleVideoPlayerKeydown]);
 
+  const seekTimerRef = useRef<ReturnType<typeof setTimeout>>();
+  const reopenedRef = useRef(false);
+  useEffect(() => () => clearTimeout(seekTimerRef.current), []);
+
+  /**
+   * Opens the same file again at the same minute. After several jumps in a row
+   * the browser can stay on the connection of an earlier one, downloading all
+   * that is in between: on a slow server it never arrives.
+   */
+  const reopenVideo = () => {
+    const video = videoRef.current;
+    if (!video || hlsRef.current) return;
+    const { currentTime: time, paused, src } = video;
+    reopenedRef.current = true;
+    video.src = src;
+    video.currentTime = time;
+    if (!paused) playVideo();
+    watchForStall();
+  };
+
+  const handleSeeking = () => {
+    // once per jump: if it is still slow, watchForStall changes the server
+    if (reopenedRef.current) return;
+    const another = !!seekTimerRef.current;
+    clearTimeout(seekTimerRef.current);
+    seekTimerRef.current = setTimeout(
+      () => {
+        seekTimerRef.current = undefined;
+        if (videoRef.current?.seeking) reopenVideo();
+      },
+      another ? 1000 : 5000,
+    );
+  };
+
   const handleSeeked = () => {
+    clearTimeout(seekTimerRef.current);
+    seekTimerRef.current = undefined;
+    reopenedRef.current = false;
     onChangeLoading(false);
     handleHistoryUpdate();
     setSkipEvent(skipEvent + ' '); /* little hacky but it'll do for now. */
@@ -584,6 +621,9 @@ const VideoPlayer: React.FC<{
     setHlsData(undefined);
     serversRef.current.playing = video;
     stallsRef.current = [];
+    clearTimeout(seekTimerRef.current);
+    seekTimerRef.current = undefined;
+    reopenedRef.current = false;
     watchForStall(15);
     const headers = video?.headers ?? sourceHeaders;
 
@@ -945,6 +985,10 @@ const VideoPlayer: React.FC<{
   };
 
   const handleVideoError = async () => {
+    const video = videoRef.current;
+    // the server cut the connection halfway: try it once more
+    if (video?.currentTime && !reopenedRef.current && !hlsRef.current)
+      return reopenVideo();
     // the source gave a link to a file that no longer exists
     if (await switchServer(false)) return;
     onChangeLoading(false);
@@ -1288,6 +1332,7 @@ const VideoPlayer: React.FC<{
               sendPresence();
             }}
             onRateChange={sendPresence}
+            onSeeking={handleSeeking}
             onSeeked={() => {
               handleSeeked();
               sendPresence();
