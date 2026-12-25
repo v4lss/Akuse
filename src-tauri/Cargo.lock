@@ -19,7 +19,7 @@ dependencies = [
 
 [[package]]
 name = "akuse"
-version = "1.10.6"
+version = "1.10.7"
 dependencies = [
  "discord-rich-presence",
  "regex",
