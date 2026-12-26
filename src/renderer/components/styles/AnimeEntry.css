@@ -1,160 +1,218 @@
-.anime-entry {
+/* one rule for every card: the picture opens or chooses, the white drop plays */
+.card {
+  --shape: 5 / 7;
   position: relative;
-  width: 175px;
-  height: min-content;
-  margin-top: 10px;
-  /* must be in anime-entry or hover scaling won't work */
-  transition: transform 0.20s linear;
-  border-radius: var(--border-radius);
-  will-change: transform;
+  display: grid;
+  align-content: start;
+  min-width: 0;
 }
 
-.anime-entry:not(.skeleton) {
-  cursor: pointer;
+.card.still {
+  --shape: 16 / 9;
 }
 
-.anime-entry:not(.skeleton):hover {
-  transform: scale(1.06);
+.card > .open {
+  display: grid;
+  min-width: 0;
 }
 
-.anime-entry:not(.skeleton):hover .anime-cover {
-  outline: 3px solid var(--font-1);
-}
-
-.anime-entry .anime-content {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 100%;
-  height: 50%;
-  bottom: 0;
-  margin-top: 10px;
-  border-radius: 0 0 var(--border-radius) var(--border-radius);
-  z-index: 3;
-}
-
-.anime-entry .anime-cover {
-  height: 262.5px;
+.picture {
   position: relative;
-  object-fit: cover;
-  border-radius: var(--border-radius);
-  outline: 3px solid transparent;
-  outline-offset: 2.5px;
-  transition: 0.25s linear;
-  /* box-shadow: var(--shadow-cover); */
-}
-
-.anime-entry .anime-cover img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: var(--border-radius);
-}
-
-.anime-entry.disabled {
-  border: 3px dashed var(--color-3);
-  color: var(--color-3);
-  font-weight: var(--font-weight);
-  border-radius: var(--border-radius);
-  cursor: auto;
-}
-
-.anime-entry .anime-cover.disabled {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.anime-entry .anime-cover .anime-cover-shadow {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  box-shadow: inset 0px -50px 18px -22px #00000093;
-  border-radius: 0 0 var(--border-radius) var(--border-radius);
-}
-
-.anime-entry .anime-title {
-  /* font-size: 0.9rem; */
-  font-size: 1rem;
-  color: var(--font-1);
-  font-weight: 800;
-  min-height: 42px;
-
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  text-overflow: ellipsis;
+  display: block;
+  aspect-ratio: var(--shape);
+  /* the picture never stretches it */
+  min-height: 0;
   overflow: hidden;
+  border-radius: var(--r-picture);
+  background: var(--color-2);
+  transition: transform var(--fast);
 }
 
-.anime-entry .anime-title span {
-  margin-right: 0px;
-  font-size: 1rem;
+:is(button.card, .card > .open):active .picture {
+  transform: scale(0.98);
 }
 
-.anime-entry .anime-title span.up-to-date {
-  color: var(--color-info);
-}
-
-.anime-entry .anime-title span.releasing {
-  color: var(--color-success);
-}
-
-.anime-entry .anime-title span.not-yet-released {
-  color: var(--color-alert);
-}
-
-.anime-entry .anime-info {
-  display: flex;
-  gap: 5px;
-  /* font-size: 0.9rem; */
-  font-size: 1rem;
-  color: var(--font-3);
-  font-weight: var(--font-weight);
-}
-
-.anime-entry .anime-info .i {
-  font-size: 1.1rem;
-}
-
-.anime-entry .anime-info .season-year {
-  display: flex;
-  justify-content: start;
-  align-items: center;
-  height: 100%;
-  width: 75%;
-}
-
-.anime-entry .anime-info .episodes {
-  white-space: nowrap;
-  display: flex;
-  justify-content: end;
-  align-items: center;
+.picture > img {
   width: 100%;
-  text-align: end;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.anime-entry .anime-progress {
-  color: var(--font-3);
-  font-size: 1rem;
-  font-weight: var(--font-weight);
-}
-
-/* "Latino" tag: anime available in Latin Spanish */
-.anime-entry .anime-cover .latino-tag {
+/* the edge that separates a dark picture from the dark ground */
+.picture::after {
+  content: '';
   position: absolute;
+  inset: 0;
+  border: 1px solid rgb(255 255 255 / 0.09);
+  border-radius: inherit;
+  transition: border-color var(--fast);
+}
+
+.card .title {
+  display: -webkit-box;
+  margin-top: 10px;
+  overflow: hidden;
+  font: 700 1.125rem/1.15 var(--condensed);
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.card .info {
+  margin-top: 4px;
+  overflow: hidden;
+  color: var(--font-3);
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+}
+
+.card.still .info {
+  white-space: nowrap;
+}
+
+.card .line {
+  width: 90%;
+  height: 14px;
+  margin-top: 12px;
+  border-radius: 7px 7px 2px 7px;
+}
+
+.card .line.short {
+  width: 55%;
+  height: 11px;
+  margin-top: 8px;
+}
+
+/* over the picture, in its straight corner */
+.card .corner {
+  position: absolute;
+  inset: 0 0 auto;
+  display: grid;
+  place-items: end;
+  aspect-ratio: var(--shape);
+  padding: 10px;
+  pointer-events: none;
+}
+
+.play {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--r-drop);
+  background: var(--font-1);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.4);
+  color: var(--color-0);
+  font-size: 1rem;
+  opacity: 0;
+  transform: scale(0.86);
+  transform-origin: 100% 100%;
+  transition:
+    opacity var(--fast),
+    transform var(--fast);
+}
+
+/* the triangle looks centred a bit to the right */
+.play svg {
+  margin-left: 2px;
+}
+
+.card:has(:focus-visible) .play,
+.card:focus-visible .play {
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+}
+
+button.play:active,
+button.card:active .play {
+  transform: scale(0.94);
+}
+
+.tag {
+  position: absolute;
+  z-index: 1;
   top: 8px;
   left: 8px;
-  z-index: 2;
-  padding: 3px 9px;
-  /* app tokens: the translucent surface used across akuse */
-  border: 1px solid var(--color-3);
-  border-radius: 8px;
-  background: var(--color-1b);
-  color: var(--font-1);
-  font-size: 0.75rem;
-  font-weight: var(--font-weight);
-  pointer-events: none;
+  padding: 2px 10px 3px;
+  border-radius: 12px 12px 3px 12px;
+  background: rgb(11 11 13 / 0.82);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+
+/* it is in the viewer's library */
+.tag.saved {
+  right: 8px;
+  left: auto;
+  padding-inline: 8px;
+}
+
+/* progress, on the edge of the picture: one part per episode */
+.strip {
+  --cell: calc(100% / var(--total));
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 4px;
+  background: linear-gradient(
+    to right,
+    var(--color-important) calc(var(--done) * var(--cell)),
+    rgb(255 255 255 / 0.32) 0
+  );
+  mask: repeating-linear-gradient(
+    to right,
+    #000 0 calc(var(--cell) - 2px),
+    #0000 0 var(--cell)
+  );
+}
+
+.strip.long {
+  mask: none;
+}
+
+/* a place for what is not there yet: its number */
+.picture.blank {
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 0.06);
+  color: var(--font-3);
+  font: 900 3.25rem/1 var(--condensed);
+  transition: background-color var(--fast);
+}
+
+/* without a pointer to show it with: only where it does something of its own */
+@media (hover: none) {
+  .card.still button.play {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :is(button.card, .card > .open):hover .picture > img {
+    transform: scale(1.04);
+  }
+
+  .card:hover .picture::after {
+    border-color: rgb(255 255 255 / 0.34);
+  }
+
+  .card:hover .play {
+    opacity: 1;
+    pointer-events: auto;
+    transform: none;
+  }
+
+  .card button.play:hover {
+    transform: scale(1.08);
+  }
+
+  button.card:hover .picture.blank {
+    background: rgb(255 255 255 / 0.12);
+    color: var(--font-1);
+  }
 }

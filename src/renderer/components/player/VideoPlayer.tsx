@@ -1,1353 +1,610 @@
-import { translateEpisodeSummaries } from '../../../modules/spanishInfo';
 import './styles/VideoPlayer.css';
-import 'react-activity/dist/Dots.css';
 
-import { ISource, ISubtitle, IVideo } from '@consumet/extensions';
-import { faFastForward } from '@fortawesome/free-solid-svg-icons';
-import { proxify, refererOf } from '../../../tauri/http';
-import axios from 'axios';
-import { ipcRenderer } from 'electron';
+import type { ISource } from '@consumet/extensions';
+import {
+  faArrowLeft,
+  faCompress,
+  faExpand,
+  faForwardStep,
+  faGear,
+  faListUl,
+  faPause,
+  faPlay,
+  faVolumeHigh,
+  faVolumeXmark,
+  faXmark,
+  IconDefinition,
+} from '@fortawesome/free-solid-svg-icons';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import Store from 'electron-store';
-import Hls from 'hls.js';
-import { useEffect, useRef, useState } from 'react';
-import ReactDOM from 'react-dom';
-import toast, { Toaster } from 'react-hot-toast';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 
-import { EPISODES_INFO_URL } from '../../../constants/utils';
-import {
-  getAnimeInfo,
-  updateAnimeFromList,
-  updateAnimeProgress,
-} from '../../../modules/anilist/anilistApi';
 import AniSkip from '../../../modules/aniskip';
-import { getAnimeHistory, setAnimeHistory } from '../../../modules/history';
-import { findMatch } from '../../../modules/latinoAvailability';
-import { getSourceFromProvider } from '../../../modules/providers/api';
+import type { Episodes } from '../../../modules/episodesInfo';
 import {
-  type EpisodeSource,
-  qualityOf,
-} from '../../../modules/providers/servers';
-import { getActiveSource } from '../../../modules/sourceOverride';
+  getAnimeHistory,
+  getEpisodeHistory,
+  setAnimeHistory,
+} from '../../../modules/history';
+import { t } from '../../../modules/i18n';
+import { OS } from '../../../modules/os';
+import { getAvailableEpisodes, getTitle } from '../../../modules/utils';
 import {
-  formatTime,
-  getAvailableEpisodes,
-  getRandomDiscordPhrase,
-  getSequel,
-  getTitle,
-} from '../../../modules/utils';
+  resumeAt,
+  updateListAfter,
+  watchedEpisodes,
+  WATCHED,
+} from '../../../modules/watching';
 import { ListAnimeData } from '../../../types/anilistAPITypes';
 import { SkipEvent, SkipEventTypes } from '../../../types/aniskipTypes';
-import { EpisodeInfo } from '../../../types/types';
-import { ButtonMain } from '../Buttons';
-import BottomControls from './BottomControls';
-import MidControls from './MidControls';
-import TopControls, { PlayerMenuButtons } from './TopControls';
-import { t } from '../../../modules/i18n';
-import { getSeasonFromTitles } from '../../../modules/utils';
-import { RELEASES_URL } from '../../../constants/utils';
+import useLayer from '../../hooks/useLayer';
+import EpisodesSection from '../EpisodesSection';
+import Notice from '../Notice';
+import PlayerMenu from './PlayerMenu';
+import Timeline from './Timeline';
+import usePlayback from './usePlayback';
+import usePresence from './usePresence';
 
 const STORE = new Store();
-const style = getComputedStyle(document.body);
-const videoPlayerRoot = document.getElementById('video-player-root');
-const debounces: { [key: string]: NodeJS.Timeout } = {};
+/** ms without touching anything until the controls leave */
+const REST = 3000;
+/** seconds the button to skip stays on its own; after that, with the controls */
+const OFFERED = 8;
 
-const debounce = (id: string, func: () => void, delay: number) => {
-  const timeoutId = debounces[id];
-  if (timeoutId) clearTimeout(timeoutId);
-  debounces[id] = setTimeout(() => {
-    func();
-    delete debounces[id];
-  }, delay);
-};
+type Panel = 'episodes' | 'menu';
+/** what the button over the bar does: go to the next episode, skip a part, or
+    go forward when the parts are not known */
+type Offer = 'next' | 'forward' | SkipEvent;
+
+const IconButton: React.FC<
+  {
+    icon: IconDefinition;
+    label: string;
+  } & React.ButtonHTMLAttributes<HTMLButtonElement>
+> = ({ icon, label, className = 'icon-button', ...props }) => (
+  <button
+    type="button"
+    className={className}
+    aria-label={label}
+    title={label}
+    {...props}
+  >
+    <FontAwesomeIcon icon={icon} aria-hidden="true" />
+  </button>
+);
 
 const VideoPlayer: React.FC<{
+  anime: ListAnimeData;
+  episode: number;
+  /** null while it is being looked for */
   source: ISource | null;
-  listAnimeData: ListAnimeData;
-  providerAnimeId?: string;
-  episodesInfo?: EpisodeInfo[];
-  animeEpisodeNumber: number;
-  show: boolean;
-  loading: boolean;
-
-  // when progress updates from video player,
-  // this helps displaying the correct progress value
-  onLocalProgressChange: (localprogress: number) => void;
-  onChangeLoading: (value: boolean) => void;
+  episodes?: Episodes;
+  /** picture while the video loads, when the episode has none */
+  art?: string;
+  /** plays another episode, or this one from the start of the search */
+  onEpisode: (episode: number) => void;
+  /** what comes after this one, also in the next season */
+  onNext?: () => void;
   onClose: () => void;
 }> = ({
+  anime,
+  episode,
   source,
-  listAnimeData,
-  providerAnimeId,
-  episodesInfo,
-  animeEpisodeNumber,
-  show,
-  loading,
-  onLocalProgressChange,
-  onChangeLoading,
+  episodes,
+  art,
+  onEpisode,
+  onNext,
   onClose,
 }) => {
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
+  const { media } = anime;
+  const movie = media.format === 'MOVIE';
+  const info = episodes?.[episode];
+  const episodeTitle = info?.title?.es ?? info?.title?.en;
+  const rootRef = useRef<HTMLDivElement>(null);
 
-  const [hlsData, setHlsData] = useState<Hls>();
-  const hlsRef = useRef<Hls>();
-  useEffect(() => () => hlsRef.current?.destroy(), []);
-
-  // const [title, setTitle] = useState<string>(animeTitle); // may be needed in future features
-  const [episodeNumber, setEpisodeNumber] = useState<number>(0);
-  const [episodeTitle, setEpisodeTitle] = useState<string>('');
-  const [episodeDescription, setEpisodeDescription] = useState<string>('');
-  const [progressUpdated, setProgressUpdated] = useState<boolean>(false);
-  const [activity, setActivity] = useState<boolean>(false);
-  const [listAnime, setListAnime] = useState<ListAnimeData>(listAnimeData);
-  // set after moving on to the sequel, which is another entry in the source
-  const [sequelProviderId, setSequelProviderId] = useState<string>();
-  const [episodeList, setEpisodeList] = useState<EpisodeInfo[] | undefined>(
-    episodesInfo,
+  const startAt = useMemo(
+    () => resumeAt(getEpisodeHistory(media.id!, episode)),
+    [source],
   );
+  const { videoRef, events, ready, waiting, failed, play, getQualities } =
+    usePlayback(source, startAt);
+  usePresence(videoRef, media, episode, episodeTitle);
 
-  // the page's list can turn Spanish after the player opened
-  useEffect(() => {
-    if (episodesInfo) setEpisodeList(episodesInfo);
-  }, [episodesInfo]);
-
-  const isPlaying = () =>
-    videoRef.current &&
-    videoRef.current.currentTime > 0 &&
-    !videoRef.current.paused &&
-    !videoRef.current.ended &&
-    videoRef.current.readyState > videoRef.current.HAVE_CURRENT_DATA;
-
-  // Discord status: anime, season, episode and the episode's time
-  // (start + end, so Discord shows the length and where you are)
-  const presenceRef = useRef<any>(null);
-
-  const sendPresence = () => {
-    const base = presenceRef.current;
-    if (!base) return;
-
-    const video = videoRef.current;
-    const duration = video?.duration ?? 0;
-    const loaded = !!video && Number.isFinite(duration) && duration > 0;
-    if (
-      loaded &&
-      !video.paused &&
-      video.readyState > video.HAVE_CURRENT_DATA
-    ) {
-      const { currentTime, playbackRate } = video;
-      const startTimestamp = Date.now() - (currentTime / playbackRate) * 1000;
-      ipcRenderer.send('update-presence', {
-        ...base,
-        startTimestamp,
-        endTimestamp: startTimestamp + (duration / playbackRate) * 1000,
-      });
-    } else {
-      // paused or loading: Discord can't freeze its bar, so it is replaced
-      // by the time the video is at
-      const at = loaded
-        ? `${formatTime(video.currentTime)} / ${formatTime(duration)} · `
-        : '';
-      ipcRenderer.send('update-presence', {
-        ...base,
-        state: `⏸ ${at}${base.state}`.slice(0, 128),
-        startTimestamp: null,
-      });
-    }
-  };
-
-  useEffect(() => {
-    if (!episodeTitle || episodeNumber < 1) return;
-
-    const info = episodeList?.[episodeNumber];
-    const season = info?.seasonNumber ?? getSeasonFromTitles(listAnime.media);
-    // with a season, use its own episode number (e.g. S3 E13)
-    const episode =
-      info?.seasonNumber && info?.episodeNumber
-        ? info.episodeNumber
-        : episodeNumber;
-
-    const label = season
-      ? t('S{season} · Ep. {n}', { season, n: episode })
-      : t('Ep. {n}', { n: episode });
-    const title = info?.title?.en;
-    const state = title ? `${label} · ${title}` : label;
-
-    presenceRef.current = {
-      watching: true,
-      details: t('Watching {title}', {
-        title:
-          listAnime.media.title?.english ?? listAnime.media.title?.romaji ?? '',
-      }).slice(0, 128),
-      state: state.slice(0, 128),
-      largeImageKey: listAnime.media.coverImage?.large || 'akuse',
-      largeImageText: getTitle(listAnime.media),
-      smallImageKey: 'icon',
-      buttons: [
-        {
-          label: t('Download app'),
-          url: RELEASES_URL,
-        },
-      ],
+  // what was watched
+  const save = (notify = false) => {
+    const { currentTime: time, duration } = videoRef.current!;
+    if (!time || !duration) return;
+    const entry = getAnimeHistory(media.id!) ?? { history: {}, data: anime };
+    entry.history[episode] = {
+      time,
+      timestamp: Date.now(),
+      duration,
+      data: info,
     };
-    sendPresence();
-  }, [episodeNumber, episodeTitle]);
-
-  // controls
-  const [showControls, setShowControls] = useState<boolean>(false);
-  const [showPauseInfo, setShowPauseInfo] = useState<boolean>(false);
-  const [showCursor, setShowCursor] = useState<boolean>(false);
-  const [playing, setPlaying] = useState<boolean>(true);
-  const [fullscreen, setFullscreen] = useState<boolean>(false);
-
-  // Esc also leaves fullscreen: keep the state in step with the window
-  useEffect(() => {
-    const sync = () => setFullscreen(!!document.fullscreenElement);
-    document.addEventListener('fullscreenchange', sync);
-    return () => document.removeEventListener('fullscreenchange', sync);
-  }, []);
-  const [isSettingsShowed, setIsSettingsShowed] = useState<boolean>(false);
-  const [showNextEpisodeButton, setShowNextEpisodeButton] =
-    useState<boolean>(true);
-  const [showPreviousEpisodeButton, setShowPreviousEpisodeButton] =
-    useState<boolean>(true);
-  const [isDropdownOpen, setIsDropdownOpen] = useState<boolean>(false);
-
-  // timeline
-  const [currentTime, setCurrentTime] = useState<number>();
-  const [duration, setDuration] = useState<number>();
-  const [buffered, setBuffered] = useState<TimeRanges>();
-  // skip events
-  const [skipEvents, setSkipEvents] = useState<SkipEvent[]>();
-  const [showSkipEvent, setShowSkipEvent] = useState<boolean>(false);
-  const [skipEvent, setSkipEvent] = useState<string>(
-    t('Skip {name}', { name: t('Intro') }) + ' ',
-  );
-  const [previousSkipEvent, setPreviousSkipEvent] = useState<string>('');
-  const [subtitleTracks, setSubtitleTracks] = useState<
-    ISubtitle[] | undefined
-  >();
-
-  // keydown handlers
-  const handleVideoPlayerKeydown = async (
-    event: KeyboardEvent | React.KeyboardEvent<HTMLVideoElement>,
-  ) => {
-    if (event.keyCode === 229 || !videoRef?.current) return;
-
-    const video = videoRef.current;
-
-    switch (event.code) {
-      case 'Space': {
-        event.preventDefault();
-        togglePlaying();
-        break;
-      }
-      case 'ArrowLeft': {
-        event.preventDefault();
-        video.currentTime -= STORE.get('key_press_skip') as number;
-        break;
-      }
-      case 'ArrowUp': {
-        event.preventDefault();
-        video.volume = Math.min(video.volume + 0.1, 1);
-        break;
-      }
-      case 'ArrowRight': {
-        event.preventDefault();
-        video.currentTime += STORE.get('key_press_skip') as number;
-        break;
-      }
-      case 'ArrowDown': {
-        event.preventDefault();
-        video.volume = Math.max(video.volume - 0.1, 0);
-        break;
-      }
-      case 'F11': {
-        event.preventDefault();
-        toggleFullScreen();
-        break;
-      }
-    }
-    switch (event.key) {
-      case 'f': {
-        event.preventDefault();
-        toggleFullScreen();
-        break;
-      }
-      case 'm': {
-        event.preventDefault();
-        toggleMute();
-        break;
-      }
-      case 'p': {
-        event.preventDefault();
-        canPreviousEpisode(episodeNumber) &&
-          (await changeEpisode(episodeNumber - 1));
-        break;
-      }
-      case 'n': {
-        event.preventDefault();
-        canNextEpisode(episodeNumber) &&
-          (await changeEpisode(episodeNumber + 1));
-        break;
-      }
-    }
+    setAnimeHistory(entry, notify);
   };
-
-  const handleKeydown = (event: React.KeyboardEvent<HTMLVideoElement>) => {
-    if (videoRef.current) {
-      handleVideoPlayerKeydown(event);
-    }
-  };
-
   useEffect(() => {
-    const handleDocumentKeydown = (event: KeyboardEvent) => {
-      if (videoRef.current) {
-        handleVideoPlayerKeydown(event);
+    const timer = setInterval(() => {
+      if (!videoRef.current?.paused) save();
+    }, 30000);
+    // Android can close an app that is not on the screen
+    const hide = () => {
+      if (!OS.isAndroid) return;
+      if (!document.hidden) {
+        wake();
+        return;
       }
+      videoRef.current!.pause();
+      save();
     };
-
-    document.addEventListener('keydown', handleDocumentKeydown);
-
+    document.addEventListener('visibilitychange', hide);
     return () => {
-      document.removeEventListener('keydown', handleDocumentKeydown);
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', hide);
     };
-  }, [handleVideoPlayerKeydown]);
+  }, [episode, info]);
 
-  const seekTimerRef = useRef<ReturnType<typeof setTimeout>>();
-  const reopenedRef = useRef(false);
-  useEffect(() => () => clearTimeout(seekTimerRef.current), []);
-
-  /**
-   * Opens the same file again at the same minute. After several jumps in a row
-   * the browser can stay on the connection of an earlier one, downloading all
-   * that is in between: on a slow server it never arrives.
-   */
-  const reopenVideo = () => {
-    const video = videoRef.current;
-    if (!video || hlsRef.current) return;
-    const { currentTime: time, paused, src } = video;
-    reopenedRef.current = true;
-    video.src = src;
-    video.currentTime = time;
-    if (!paused) playVideo();
-    watchForStall();
+  const leave = () => {
+    const { currentTime, duration } = videoRef.current!;
+    if (!currentTime || !duration) return;
+    save(true);
+    updateListAfter(media, episode, currentTime / duration >= WATCHED);
+  };
+  const exit = () => {
+    leave();
+    onClose();
+  };
+  const goTo = (action: () => void) => {
+    leave();
+    setPanel(undefined);
+    action();
   };
 
-  const handleSeeking = () => {
-    // once per jump: if it is still slow, watchForStall changes the server
-    if (reopenedRef.current) return;
-    const another = !!seekTimerRef.current;
-    clearTimeout(seekTimerRef.current);
-    seekTimerRef.current = setTimeout(
-      () => {
-        seekTimerRef.current = undefined;
-        if (videoRef.current?.seeking) reopenVideo();
-      },
-      another ? 1000 : 5000,
-    );
-  };
-
-  const handleSeeked = () => {
-    clearTimeout(seekTimerRef.current);
-    seekTimerRef.current = undefined;
-    reopenedRef.current = false;
-    onChangeLoading(false);
-    handleHistoryUpdate();
-    setSkipEvent(skipEvent + ' '); /* little hacky but it'll do for now. */
-    setPreviousSkipEvent('');
-    handleSkipEvents();
-    if (!videoRef.current?.paused) setPlaying(true);
-  };
-
-  const handleWaiting = () => {
-    onChangeLoading(true);
-    setPlaying(false);
-    sendPresence();
-
-    if (videoRef.current?.seeking) return watchForStall();
-    const now = Date.now();
-    stallsRef.current = stallsRef.current
-      .filter((time) => now - time < 120000)
-      .concat(now);
-    // it keeps stopping, even if it comes back each time
-    if (stallsRef.current.length >= 4) switchServer(true);
-    else watchForStall();
-  };
-
-  // the servers of this episode: to change the quality, and for when the one
-  // in use stalls
-  const serversRef = useRef<{
-    source?: ISource;
-    all?: Promise<IVideo[]>;
-    playing?: IVideo;
-    failed: string[];
-  }>({ failed: [] });
-  const stallsRef = useRef<number[]>([]);
-  const stallTimerRef = useRef<ReturnType<typeof setTimeout>>();
-  useEffect(
-    () => () => {
-      clearTimeout(stallTimerRef.current);
-      serversRef.current = { failed: [] };
+  const [panel, setPanel] = useState<Panel>();
+  const togglePanel = (name: Panel) =>
+    setPanel(panel === name ? undefined : name);
+  useLayer(
+    true,
+    () => {
+      if (document.fullscreenElement) document.exitFullscreen();
+      else exit();
     },
-    [],
+    true,
   );
+  useLayer(!!panel, () => setPanel(undefined));
+  // the list opens at the episode that is playing
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    listRef.current
+      ?.querySelector('[aria-current]')
+      ?.scrollIntoView({ block: 'center' });
+  }, [panel]);
 
-  const watchForStall = (seconds: number = 10) => {
-    clearTimeout(stallTimerRef.current);
-    stallTimerRef.current = setTimeout(() => {
-      const video = videoRef.current;
-      // paused by the user: leave it alone
-      if (!video || (video.paused && video.readyState > 0)) return;
-      if (video.readyState <= video.HAVE_CURRENT_DATA) switchServer(true);
-    }, seconds * 1000);
+  // the controls: they leave when nothing is touched
+  const [awake, setAwake] = useState(true);
+  const restTimer = useRef<ReturnType<typeof setTimeout>>();
+  const wake = () => {
+    setAwake(true);
+    clearTimeout(restTimer.current);
+    restTimer.current = setTimeout(() => {
+      // the mouse or the keyboard is on one of them
+      const used = `.player-ui :is(button, input):is(:focus-visible${
+        window.matchMedia('(hover: hover)').matches ? ', :hover' : ''
+      })`;
+      if (rootRef.current?.querySelector(used)) wake();
+      else setAwake(false);
+    }, REST);
   };
-
-  /** every server of the episode, best first */
-  const loadServers = (): Promise<IVideo[]> => {
-    const servers = serversRef.current;
-    const { sources = [], more } = (servers.source ??
-      {}) as Partial<EpisodeSource>;
-    servers.all ??= Promise.resolve(more?.() ?? [])
-      .catch(() => [])
-      .then((rest) => [...sources, ...rest]);
-    return servers.all;
-  };
-
-  /** the best server of each quality, for the settings */
-  const getQualities = async (): Promise<IVideo[]> => {
-    const servers = serversRef.current;
-    const all = await loadServers();
-    const video = videoRef.current;
-    if (servers !== serversRef.current || !servers.playing || !video?.videoWidth)
-      return [];
-    const qualities: IVideo[] = [
-      {
-        ...servers.playing,
-        height: qualityOf(video.videoWidth, video.videoHeight),
-      },
-    ];
-    for (const server of all)
-      if (
-        server.height &&
-        Number(server.margin) > 0 &&
-        !qualities.some(({ height }) => height === server.height)
-      )
-        qualities.push(server);
-    return qualities.sort((a, b) => Number(b.height) - Number(a.height));
-  };
-
-  const changeQuality = (video: IVideo) => {
-    if (!videoRef.current || video.url === serversRef.current.playing?.url)
-      return;
-    onChangeLoading(true);
-    playSource(
-      video,
-      undefined,
-      serversRef.current.source?.subtitles,
-      videoRef.current.currentTime,
-    );
-  };
-
-  /** plays the episode from its next server, at the same minute */
-  const switchServer = async (slow: boolean): Promise<boolean> => {
-    clearTimeout(stallTimerRef.current);
-    stallsRef.current = [];
-    const servers = serversRef.current;
-    const { playing } = servers;
-    const all = await loadServers();
-    // meanwhile the player was closed, or something else started
-    const video = videoRef.current;
-    if (
-      servers !== serversRef.current ||
-      playing !== servers.playing ||
-      !video
-    )
-      return true;
-    // or it was paused: a new server would start playing
-    if (slow && video.paused && video.readyState > 0) return true;
-
-    const next = all.find(
-      ({ url, margin }) =>
-        url !== playing?.url &&
-        !servers.failed.includes(url) &&
-        // one slower than the episode needs would stall too
-        (!slow || Number(margin) >= 1),
-    );
-    if (!next) return false;
-    if (playing) servers.failed.push(playing.url);
-
-    const time = video.currentTime;
-    toast(t('The server was failing. Switched to another one.'), {
-      duration: 4000,
-    });
-    playSource(next, undefined, servers.source?.subtitles, time);
-    return true;
-  };
+  const loading = !source || !ready || waiting;
+  const shown = awake || !!panel || !ready || failed;
 
   useEffect(() => {
-    onChangeLoading(loading);
-  }, [loading]);
+    videoRef.current!.volume = (STORE.get('volume') as number) ?? 1;
+    rootRef.current!.focus();
+    wake();
+    return () => {
+      clearTimeout(restTimer.current);
+      if (document.pictureInPictureElement) document.exitPictureInPicture();
+      // the sequel opens its own player, and stays in fullscreen
+      setTimeout(() => {
+        if (document.querySelector('.player')) return;
+        if (document.fullscreenElement) document.exitFullscreen();
+        window.android?.player(false, false);
+      }, 200);
+    };
+  }, []);
 
-  const getSkipEvents = async (
-    episode: number,
-    video: IVideo,
-    media = listAnime.media,
-  ) => {
-    const duration = videoRef.current?.duration;
+  const [paused, setPaused] = useState(true);
+  // on Android: on its side, without the system bars, and awake while it plays
+  useEffect(() => {
+    window.android?.player(true, !paused);
+  }, [paused]);
+  const [volume, setVolume] = useState((STORE.get('volume') as number) ?? 1);
+  const [fullscreen, setFullscreen] = useState(false);
+  useEffect(() => {
+    const update = () => setFullscreen(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', update);
+    return () => document.removeEventListener('fullscreenchange', update);
+  }, []);
 
-    if (video && video.skipEvents) {
-      const skipEvent = video.skipEvents as {
-        intro?: {
-          start: number;
-          end: number;
-        };
-        outro?: {
-          start: number;
-          end: number;
-        };
-      };
-      const result: SkipEvent[] = [];
-
-      if (skipEvent.intro)
-        result.push({
-          episodeLength: duration ?? 0,
-          interval: {
-            startTime: skipEvent.intro.start,
-            endTime: skipEvent.intro.end,
-          },
-          skipId: 'NON-API',
-          skipType: 'op',
-        });
-
-      if (skipEvent.outro)
-        result.push({
-          episodeLength: duration ?? 0,
-          interval: {
-            startTime: skipEvent.outro.start,
-            endTime: skipEvent.outro.end,
-          },
-          skipId: 'NON-API',
-          skipType: 'ed',
-        });
-
-      setSkipEvents(result);
-      return;
-    }
-
-    setSkipEvents(
-      await AniSkip.getSkipEvents(
-        media.idMal as number,
-        episode ?? episodeNumber ?? animeEpisodeNumber,
-        Number.isNaN(duration) ? 0 : duration,
-      ),
-    );
+  const togglePlay = () => {
+    wake();
+    if (!source || failed) return;
+    if (videoRef.current!.paused) play();
+    else videoRef.current!.pause();
+  };
+  const move = (seconds: number) => {
+    const video = videoRef.current!;
+    if (video.duration)
+      video.currentTime = Math.min(
+        video.duration,
+        Math.max(0, video.currentTime + seconds),
+      );
+  };
+  const jump = (direction: number) =>
+    move(direction * ((STORE.get('key_press_skip') as number) ?? 5));
+  const changeVolume = (value: number) => {
+    const video = videoRef.current!;
+    video.volume = Math.min(1, Math.max(0, value));
+    video.muted = false;
+    STORE.set('volume', video.volume);
+  };
+  const toggleMute = () => {
+    videoRef.current!.muted = !videoRef.current!.muted;
+  };
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(console.log);
   };
 
+  // intros, endings and recaps
+  const [parts, setParts] = useState<SkipEvent[]>([]);
+  const [offer, setOffer] = useState<Offer>();
+  /** the offer is new enough to show without the controls */
+  const [fresh, setFresh] = useState(false);
+  const skippedRef = useRef<string[]>([]);
+  const countedRef = useRef(false);
   useEffect(() => {
-    if (source !== null) {
-      const bestVideo = getBestQualityVideo(source.sources);
-      serversRef.current = { source, failed: [] };
-      playSource(bestVideo, source.headers, source.subtitles);
-
-      // resume from tracked progress
-      const animeId = (listAnime.media.id ||
-        (listAnime.media.mediaListEntry &&
-          listAnime.media.mediaListEntry.id)) as number;
-      const animeHistory = getAnimeHistory(animeId);
-
-      if (animeHistory !== undefined) {
-        const currentEpisode = animeHistory.history[animeEpisodeNumber];
-        if (currentEpisode !== undefined && videoRef?.current) {
-          videoRef.current.currentTime = currentEpisode.time;
-        }
-      }
-      setEpisodeNumber(animeEpisodeNumber);
-      setEpisodeTitle(
-        episodeList
-          ? (episodeList[animeEpisodeNumber]?.title?.en ??
-              t('Episode {n}', { n: animeEpisodeNumber }))
-          : t('Episode {n}', { n: animeEpisodeNumber }),
+    setParts([]);
+    setOffer(undefined);
+    skippedRef.current = [];
+    countedRef.current = false;
+    const video = videoRef.current!;
+    if (!source || !media.idMal) return undefined;
+    let alive = true;
+    const load = async () => {
+      const found = await AniSkip.getSkipEvents(
+        media.idMal!,
+        episode,
+        video.duration,
       );
-      setEpisodeDescription(
-        episodeList ? (episodeList[animeEpisodeNumber]?.summary ?? '') : '',
-      );
-
-      setShowNextEpisodeButton(canNextEpisode(animeEpisodeNumber));
-      setShowPreviousEpisodeButton(canPreviousEpisode(animeEpisodeNumber));
-      getSkipEvents(animeEpisodeNumber, bestVideo);
-    }
+      if (alive) setParts(found);
+    };
+    video.addEventListener('loadedmetadata', load, { once: true });
+    return () => {
+      alive = false;
+      video.removeEventListener('loadedmetadata', load);
+    };
   }, [source]);
 
-  const setSubtitleTrack = (subtitleTrack: ISubtitle) => {
-    if (!videoRef.current) return;
-
-    let track;
-    if ((track = videoRef.current.querySelector('track'))) {
-      track.track.mode = 'disabled';
-      track.remove();
-    }
-
-    track = document.createElement('track');
-    track.setAttribute('kind', 'captions');
-    track.setAttribute('src', proxify(subtitleTrack.url));
-    videoRef.current.appendChild(track);
-
-    track.track.mode = 'showing';
+  const accept = (what: Offer) => {
+    if (what === 'next') goTo(onNext!);
+    else if (what === 'forward')
+      move((STORE.get('intro_skip_time') as number) ?? 85);
+    else videoRef.current!.currentTime = what.interval.endTime;
   };
 
-  const getBestQualityVideo = (videos: IVideo[]): IVideo => {
-    const qualityOrder = ['1080p', '720p', '480p', '360p', 'default', 'backup'];
+  const handleTime = () => {
+    const { currentTime: time, duration } = videoRef.current!;
+    if (!duration) return;
+    const part = AniSkip.getCurrentEvent(time, parts);
+    const known = (type: string) =>
+      parts.find(({ skipType }) => skipType === type);
+    const ending = known(SkipEventTypes.Outro);
+    // nothing is left after the ending: when it is not known, the last minute and a half
+    const over = part
+      ? part === ending && part.interval.endTime > duration - 10
+      : time > (ending?.interval.endTime ?? duration - 90);
 
-    videos.sort((a, b) => {
-      const indexA = qualityOrder.indexOf(a.quality || 'default');
-      const indexB = qualityOrder.indexOf(b.quality || 'default');
-
-      if (indexA < indexB) return -1;
-      if (indexA > indexB) return 1;
-      return 0;
-    });
-
-    return videos[0];
-  };
-
-  const playSource = (
-    video: IVideo,
-    sourceHeaders?: any,
-    subtitles?: ISubtitle[],
-    startTime?: number,
-  ) => {
-    hlsRef.current?.destroy();
-    hlsRef.current = undefined;
-    setHlsData(undefined);
-    serversRef.current.playing = video;
-    stallsRef.current = [];
-    clearTimeout(seekTimerRef.current);
-    seekTimerRef.current = undefined;
-    reopenedRef.current = false;
-    watchForStall(15);
-    const headers = video?.headers ?? sourceHeaders;
-
-    if (video?.isM3U8) {
-      playHlsVideo(video, headers, subtitles, startTime);
-    } else {
-      if (videoRef.current) {
-        // direct files (mp4): start playing once the metadata is loaded
-        videoRef.current.addEventListener(
-          'loadedmetadata',
-          () => playVideoAndSetTime(),
-          { once: true },
-        );
-        videoRef.current.src = proxify(video.url, refererOf(headers));
-        if (startTime) videoRef.current.currentTime = startTime;
-      }
-    }
-  };
-
-  const playHlsVideo = (
-    video: IVideo,
-    headers?: any,
-    subtitles?: ISubtitle[],
-    startTime?: number,
-  ) => {
-    const url = video.url;
-    try {
-      if (Hls.isSupported() && videoRef.current) {
-        const referer = refererOf(headers);
-        var hls = new Hls({
-          startPosition: startTime || -1,
-          // load further ahead than the default 30 s
-          maxBufferLength: 90,
-          // playlists and segments through the Rust proxy (CORS, Referer)
-          xhrSetup: (xhr, url) => xhr.open('GET', proxify(url, referer), true),
-        });
-        hlsRef.current = hls;
-        hls.on(Hls.Events.ERROR, (_event, data) => {
-          if (data.fatal) handleVideoError();
-        });
-        hls.loadSource(url);
-        if (
-          subtitles?.some(
-            (value) =>
-              value.lang &&
-              value.lang !== 'Thumbnails' &&
-              value.lang !== 'thumbnails',
-          )
-        ) {
-          const tracks = subtitles;
-          setSubtitleTracks(tracks);
-
-          videoRef.current.addEventListener('loadeddata', () => {
-            if (!videoRef.current) return;
-
-            const lastUsed = STORE.get('subtitle_language') as string;
-
-            let currentTrack =
-              tracks.find(
-                (value) =>
-                  value.lang.substring(0, lastUsed.length) ===
-                  (lastUsed as string),
-              ) ?? tracks[0];
-
-            setSubtitleTrack(currentTrack);
-          });
-        }
-        hls.attachMedia(videoRef.current);
-        hls.on(Hls.Events.MANIFEST_PARSED, () => {
-          if (videoRef.current) {
-            hls.currentLevel = hls.levels.length - 1;
-            playVideoAndSetTime();
-            setHlsData(hls);
-          }
-        });
-      }
-    } catch (error) {
-      console.log(error);
-    }
-  };
-
-  const handleHistoryUpdate = () => {
-    const video = videoRef.current;
-    const cTime = video?.currentTime;
-    // nothing loaded or played yet: keep the position saved before
-    if (!cTime || !video?.duration) return;
-
-    const animeId = (listAnime.media.id ||
-      (listAnime.media.mediaListEntry &&
-        listAnime.media.mediaListEntry.id)) as number;
-    if (animeId === null || animeId === undefined || episodeNumber === 0)
-      return;
-
-    const entry = getAnimeHistory(animeId) ?? {
-      history: {},
-      data: listAnime,
-    };
-
-    entry.history[episodeNumber] = {
-      time: cTime,
-      timestamp: Date.now(),
-      duration: video?.duration,
-      data: episodeList?.[episodeNumber],
-    };
-
-    setAnimeHistory(entry);
-    onLocalProgressChange(episodeNumber - 1);
-  };
-
-  const playVideo = () => {
-    if (videoRef.current) {
-      try {
-        if (!isPlaying()) {
-          setPlaying(true);
-          videoRef.current.play().catch((error) => {
-            // AbortError = play() interrupted by pause/close: expected
-            if (error?.name !== 'AbortError') console.log(error);
-          });
-        }
-      } catch (error) {
-        console.log(error);
-      }
-    }
-  };
-
-  const pauseVideo = () => {
-    if (videoRef.current) {
-      try {
-        setPlaying(false);
-        videoRef.current.pause();
-        handleHistoryUpdate();
-      } catch (error) {
-        console.log(error);
-      }
-    }
-  };
-
-  const togglePlayingWithoutPropagation = (event: any) => {
-    if (event.target !== event.currentTarget) return;
-    togglePlaying();
-  };
-
-  // `playing` is also false while it loads, and pausing must work then too
-  const togglePlaying = () => {
-    try {
-      videoRef.current?.paused ? playVideo() : pauseVideo();
-    } catch (error) {
-      console.log(error);
-    }
-  };
-
-  const playVideoAndSetTime = () => {
-    try {
-      if (videoRef.current) {
-        setTimeout(() => {
-          playVideo();
-          setCurrentTime(videoRef.current?.currentTime);
-          setDuration(videoRef.current?.duration);
-          onChangeLoading(false);
-        }, 1000);
-      }
-    } catch (error) {
-      console.log(error);
-    }
-  };
-
-  const updateCurrentProgress = (completed: boolean = true) => {
-    // nothing was played (e.g. the source was not found): don't touch AniList
-    if (!episodeNumber || episodeNumber < 1) return;
-
-    const status = listAnime.media.mediaListEntry?.status;
-    const savedProgress = listAnime.media.mediaListEntry?.progress ?? 0;
-    // an episode left halfway is not watched yet
-    const progress = completed ? episodeNumber : episodeNumber - 1;
-    // never lower the progress when rewatching an older episode
-    const lowersProgress =
-      status === 'CURRENT' || status === 'PAUSED'
-        ? progress <= savedProgress
-        : (status === 'COMPLETED' || status === 'REPEATING') && !completed;
-
-    if ((STORE.get('logged') as boolean) && !lowersProgress) {
-      switch (status) {
-        case 'CURRENT': {
-          updateAnimeProgress(listAnime.media.id!, progress);
-          break;
-        }
-        case 'REPEATING':
-        case 'COMPLETED': {
-          updateAnimeFromList(
-            listAnime.media.id,
-            'REPEATING',
-            undefined,
-            progress,
-          );
-          break;
-        }
-        default: {
-          updateAnimeFromList(
-            listAnime.media.id,
-            'CURRENT',
-            undefined,
-            progress,
-          );
-        }
-      }
-    }
-
-    setProgressUpdated(true);
-    onLocalProgressChange(progress);
-  };
-
-  const handleSkipEvents = () => {
-    const video = videoRef.current;
-    if (!video || previousSkipEvent === skipEvent) return;
-
-    if (skipEvents && skipEvents.length > 0) {
-      const currentEvent = AniSkip.getCurrentEvent(
-        currentTime ?? 0,
-        skipEvents,
-      );
-
-      if (currentEvent) {
-        const eventName = AniSkip.getEventName(currentEvent);
-        if (skipEvent !== t('Skip {name}', { name: t(eventName ?? '') })) {
-          debounce(
-            'skip',
-            () => {
-              setShowSkipEvent(false);
-              setPreviousSkipEvent(t('Skip {name}', { name: t(eventName ?? '') }));
-            },
-            5000,
-          );
-        }
-
-        setShowSkipEvent(true);
-        setSkipEvent(t('Skip {name}', { name: t(eventName ?? '') }));
-      } else {
-        setShowSkipEvent(false);
-      }
-    }
-  };
-
-  const handleTimeUpdate = () => {
-    if (!videoRef.current?.paused) {
-      setPlaying(true);
-      onChangeLoading(false);
-    }
-
-    const cTime = videoRef.current?.currentTime;
-    const dTime = videoRef.current?.duration;
-
-    handleSkipEvents();
-
-    try {
-      if (cTime && dTime) {
-        setShowPauseInfo(false);
-        setCurrentTime(cTime);
-        setDuration(dTime);
-        setBuffered(videoRef.current?.buffered);
-        // handleHistoryUpdate();
-
-        if (
-          (cTime * 100) / dTime > 85 &&
-          (STORE.get('update_progress') as boolean) &&
-          !progressUpdated
-        ) {
-          // when updating progress, put the anime in current if it wasn't there
-          updateCurrentProgress();
-        }
-      }
-    } catch (error) {
-      console.log(error);
-    }
-  };
-
-  const handleVideoPause = () => {
-    setShowPauseInfo(false);
-    setShowControls(true);
-    setShowCursor(true);
-    debounce(
-      'pauseInfo',
-      () => {
-        !isSettingsShowed && !isDropdownOpen && setShowPauseInfo(true); // first one maybe useless
-      },
-      7500,
+    let next: Offer | undefined = part;
+    if (over && onNext) next = 'next';
+    else if (!part && !movie && time < 300 && !known(SkipEventTypes.Intro))
+      next = 'forward';
+    setOffer(next);
+    setFresh(
+      next === 'next' || (!!part && time - part.interval.startTime < OFFERED),
     );
-    debounce(
-      'pauseControl',
-      () => {
-        if (!isDropdownOpen) {
-          setShowControls(false);
-          setShowCursor(false);
-        }
-      },
-      2000,
-    );
-  };
-
-  const handleVideoEnd = () => {
-    if ((STORE.get('autoplay_next') as boolean) === true) {
-      canNextEpisode(episodeNumber) && changeEpisode(episodeNumber + 1);
-    }
-  };
-
-  const handleMouseMove = () => {
-    if (!showControls) {
-      setShowPauseInfo(false);
-      setShowControls(true);
-      setShowCursor(true);
-    }
-
-    debounce(
-      'pauseInfo',
-      () => {
-        try {
-          if (videoRef.current && videoRef.current.paused && !isDropdownOpen) {
-            setShowPauseInfo(true);
-          }
-        } catch (error) {
-          console.log(error);
-        }
-      },
-      7500,
-    );
-
-    debounce(
-      'pauseControl',
-      () => {
-        if (!isDropdownOpen) {
-          setShowControls(false);
-          setShowCursor(false);
-        }
-      },
-      2000,
-    );
-
-    const video = videoRef.current;
-    if (!video) return;
-
-    if (skipEvents && skipEvents.length > 0) {
-      const currentEvent = AniSkip.getCurrentEvent(
-        currentTime ?? 0,
-        skipEvents,
-      );
-
-      if (!currentEvent) return;
-
-      const eventName = AniSkip.getEventName(currentEvent);
-      setShowSkipEvent(true);
-      debounce(
-        'skip',
-        () => {
-          setShowSkipEvent(false);
-          setPreviousSkipEvent(t('Skip {name}', { name: t(eventName ?? '') }));
-        },
-        5000,
-      );
-    }
-  };
-
-  const handleVideoError = async () => {
-    const video = videoRef.current;
-    // the server cut the connection halfway: try it once more
-    if (video?.currentTime && !reopenedRef.current && !hlsRef.current)
-      return reopenVideo();
-    // the source gave a link to a file that no longer exists
-    if (await switchServer(false)) return;
-    onChangeLoading(false);
-    toast.error(t('This video could not be loaded. Try the other language.'), {
-      duration: 6000,
-    });
-  };
-
-  const handleExit = async () => {
-    handleHistoryUpdate();
-    if (document.fullscreenElement) {
-      setFullscreen(false);
-      document.exitFullscreen();
-    }
 
     if (
-      videoRef.current &&
-      videoRef.current === document.pictureInPictureElement
+      part &&
+      STORE.get('auto_skip') &&
+      !skippedRef.current.includes(part.skipId)
     ) {
-      await document.exitPictureInPicture();
-    }
-
-    presenceRef.current = null;
-    onClose();
-    if (STORE.get('update_progress'))
-      updateCurrentProgress((currentTime ?? 0) > (duration ?? 0) * 0.85);
-
-    ipcRenderer.send('update-presence', {
-      details: t('🌸 Watch anime without ads.'),
-      state: getRandomDiscordPhrase(),
-      startTimestamp: Date.now(),
-      largeImageKey: 'icon',
-      largeImageText: 'Akuse',
-      smallImageKey: undefined,
-      instance: true,
-      buttons: [
-        {
-          label: t('Download app'),
-          url: RELEASES_URL,
-        },
-      ],
-    });
-  };
-
-  const toggleFullScreenWithoutPropagation = (event: any) => {
-    if (event.target !== event.currentTarget) return;
-    toggleFullScreen();
-  };
-
-  const handleDropdownToggle = (isDropdownOpen: boolean) => {
-    // console.log(isDropdownOpen);
-    setIsDropdownOpen(isDropdownOpen);
-  };
-
-  const toggleMute = () => {
-    if (videoRef.current) {
-      videoRef.current.muted = !videoRef.current.muted;
-    }
-  };
-
-  // the 'fullscreenchange' listener updates the state once it happens
-  const toggleFullScreen = () => {
-    if (document.fullscreenElement) document.exitFullscreen().catch(console.error);
-    else document.documentElement.requestFullscreen().catch(console.error);
-  };
-
-  const togglePiP = async () => {
-    if (videoRef.current) {
-      try {
-        if (videoRef.current !== document.pictureInPictureElement) {
-          await videoRef.current.requestPictureInPicture();
-        } else {
-          await document.exitPictureInPicture();
-        }
-      } catch (error) {
-        console.log(error);
-      }
-    }
-  };
-
-  const getEpisodeCount = () => {
-    const episodes =
-      episodeList &&
-      Object.values(episodeList).filter(
-        (value) => !Number.isNaN(parseInt(value.episode ?? '0')),
+      skippedRef.current.push(part.skipId);
+      accept(
+        next === 'next' && STORE.get('autoplay_next') === false ? part : next!,
       );
-
-    return episodes?.length ?? 0;
+      return;
+    }
+    // only the ending is left: it counts as watched even if akuse is closed here
+    if (!countedRef.current && time / duration >= WATCHED) {
+      countedRef.current = true;
+      updateListAfter(media, episode, true);
+    }
   };
 
-  const changeEpisode = async (
-    episode: number | null, // null to play the current episode
-    reloadAtPreviousTime?: boolean,
-  ): Promise<boolean> => {
-    onChangeLoading(true);
+  // without a list of what it depends on: it always has the latest functions
+  useEffect(() => {
+    const handleKey = (event: KeyboardEvent) => {
+      const { ctrlKey, altKey, metaKey, defaultPrevented, repeat } = event;
+      const on = event.target as HTMLElement;
+      if (defaultPrevented || ctrlKey || altKey || metaKey) return;
+      if (on !== document.body && !rootRef.current!.contains(on)) return;
+      wake();
+      const arrow = event.key.startsWith('Arrow');
+      // keys that already do something where the focus is
+      if (
+        on.closest('.player-panel') ||
+        (arrow && on.closest('.player-volume')) ||
+        ([' ', 'Enter'].includes(event.key) && on.closest('button'))
+      )
+        return;
 
-    const sequel = getSequel(listAnime.media);
-    const lastEpisode =
-      getAvailableEpisodes(listAnime.media) ?? getEpisodeCount();
-
-    let episodeToPlay = episode || episodeNumber;
-    let episodes = episodeList;
-    let anime = listAnime;
-    let providerId = sequelProviderId ?? providerAnimeId;
-    let source: ISource | null = null;
-
-    try {
-      if (sequel && lastEpisode && episodeToPlay > lastEpisode) {
-        anime = {
-          id: null,
-          mediaId: null,
-          progress: null,
-          media: await getAnimeInfo(sequel.id),
-        };
-        episodeToPlay = 1;
-        providerId = (await findMatch(anime, getActiveSource()))?.id;
-        episodes = await axios
-          .get(`${EPISODES_INFO_URL}${sequel.id}`)
-          .then(({ data }) => data?.episodes)
-          .catch(() => undefined);
-      }
-      if (providerId)
-        source = await getSourceFromProvider(providerId, episodeToPlay);
-    } catch (error) {
-      console.log(error);
-    }
-
-    var previousTime = 0;
-    if (reloadAtPreviousTime && videoRef.current)
-      previousTime = videoRef.current?.currentTime;
-
-    const setData = (video: IVideo, headers?: any, subtitles?: ISubtitle[]) => {
-      playSource(video, headers, subtitles);
-
-      setEpisodeNumber(episodeToPlay);
-      getSkipEvents(episodeToPlay, video, anime.media);
-      setEpisodeTitle(
-        episodes
-          ? (episodes[episodeToPlay]?.title?.en ??
-            t('Episode {n}', { n: episodeToPlay }))
-          : t('Episode {n}', { n: episodeToPlay }),
-      );
-      setEpisodeDescription(
-        episodes ? (episodes[episodeToPlay]?.summary ?? '') : '',
-      );
-      // loadSource(value.url, value.isM3U8 ?? false);
-      setShowNextEpisodeButton(canNextEpisode(episodeToPlay, anime.media));
-      setShowPreviousEpisodeButton(canPreviousEpisode(episodeToPlay));
-      setProgressUpdated(false);
-
-      try {
-        if (videoRef.current && reloadAtPreviousTime)
-          videoRef.current.currentTime = previousTime;
-      } catch (error) {
-        console.log(error);
-      }
-
-      onChangeLoading(false);
+      const key = event.key.length === 1 ? event.key.toLowerCase() : event.key;
+      const action = {
+        ' ': togglePlay,
+        k: togglePlay,
+        ArrowLeft: () => jump(-1),
+        ArrowRight: () => jump(1),
+        ArrowUp: () => changeVolume(videoRef.current!.volume + 0.1),
+        ArrowDown: () => changeVolume(videoRef.current!.volume - 0.1),
+        m: toggleMute,
+        f: toggleFullscreen,
+        F11: toggleFullscreen,
+        n: () => onNext && goTo(onNext),
+        p: () => episode > 1 && goTo(() => onEpisode(episode - 1)),
+      }[key];
+      if (!action) return;
+      event.preventDefault();
+      if (arrow || !repeat) action();
     };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  });
 
-    if (!source) {
-      toast(t('Source not found.'), {
-        style: {
-          color: style.getPropertyValue('--font-2'),
-          backgroundColor: style.getPropertyValue('--color-3'),
-        },
-        icon: '❌',
-      });
-
-      onChangeLoading(false);
-      return false;
+  const tapRef = useRef({ at: 0, side: 0 });
+  const handleClick = ({ nativeEvent, timeStamp, clientX }: React.MouseEvent) => {
+    if (panel) {
+      setPanel(undefined);
+      return;
     }
-
-    if (anime !== listAnime) {
-      setListAnime(anime);
-      setSequelProviderId(providerId);
-      setEpisodeList(episodes);
-      if (episodes)
-        translateEpisodeSummaries(
-          anime.media.id!,
-          episodes as unknown as Record<string, EpisodeInfo>,
-          (first) => setEpisodeList(first as unknown as EpisodeInfo[]),
-        )
-          .then((spanish) =>
-            setEpisodeList(spanish as unknown as EpisodeInfo[]),
-          )
-          .catch(() => {});
+    if ((nativeEvent as PointerEvent).pointerType !== 'touch') {
+      togglePlay();
+      return;
     }
-
-    const bestVideo = getBestQualityVideo(source.sources);
-    serversRef.current = { source, failed: [] };
-
-    setData(bestVideo, source.headers, source.subtitles);
-    return true;
+    // a finger shows and hides the controls; twice on a side, it jumps
+    const side = Math.floor((clientX / window.innerWidth) * 3) - 1;
+    const last = tapRef.current;
+    tapRef.current = { at: timeStamp, side };
+    if (side && side === last.side && timeStamp - last.at < 300) {
+      jump(side);
+      wake();
+    } else if (awake) setAwake(false);
+    else wake();
   };
 
-  const canPreviousEpisode = (episode: number): boolean => {
-    return episode !== 1;
+  const stopped = paused || failed;
+  const offerLabel = (what: Offer) => {
+    if (what === 'next') return t('Next episode');
+    if (what === 'forward')
+      return t('Skip {n} s', { n: (STORE.get('intro_skip_time') as number) ?? 85 });
+    return t('Skip {name}', { name: t(AniSkip.getEventName(what) ?? '') });
   };
 
-  const canNextEpisode = (
-    episode: number,
-    media = listAnime.media,
-  ): boolean => {
-    // a movie has no next episode (its sequel is a separate title)
-    if (media.format === 'MOVIE') return false;
-    const hasNext = episode !== getAvailableEpisodes(media);
+  return createPortal(
+    <div
+      ref={rootRef}
+      className="player tinted"
+      style={{ '--tint': media.coverImage?.color } as React.CSSProperties}
+      role="region"
+      aria-label={t('Player')}
+      tabIndex={-1}
+      data-ready={ready ? '' : undefined}
+      data-asleep={shown ? undefined : ''}
+      data-panel={panel}
+      onPointerMove={({ pointerType }) => pointerType !== 'touch' && wake()}
+      onMouseDown={(event) => {
+        // a click leaves the focus where it was: Space still pauses
+        if ((event.target as Element).closest('button')) event.preventDefault();
+      }}
+    >
+      <video
+        ref={videoRef}
+        playsInline
+        crossOrigin="anonymous"
+        {...events}
+        onPlay={() => setPaused(false)}
+        onPause={() => {
+          setPaused(true);
+          save();
+        }}
+        onSeeked={() => {
+          events.onSeeked();
+          save();
+        }}
+        onTimeUpdate={handleTime}
+        onEnded={() => {
+          if (onNext && STORE.get('autoplay_next') !== false) goTo(onNext);
+          else wake();
+        }}
+        onVolumeChange={({ currentTarget }) =>
+          setVolume(currentTarget.muted ? 0 : currentTarget.volume)
+        }
+        onClick={handleClick}
+        onDoubleClick={({ nativeEvent }) => {
+          if ((nativeEvent as PointerEvent).pointerType !== 'touch')
+            toggleFullscreen();
+        }}
+      />
+      {/* out of focus until the video starts */}
+      <img
+        className="still"
+        src={info?.image ?? art}
+        alt=""
+        width={1280}
+        height={720}
+      />
 
-    if (!hasNext) {
-      const sequel = getSequel(media);
+      {loading && !failed && (
+        <div className="player-wait" role="status">
+          <span className="spinner" />
+          <p className={source ? 'hidden-text' : undefined}>
+            {source
+              ? t('Loading')
+              : t(movie ? 'Looking for the movie' : 'Looking for episode {n}', {
+                  n: episode,
+                })}
+          </p>
+        </div>
+      )}
+      {failed && (
+        <div className="player-failed">
+          <Notice
+            title={t('This video could not be loaded')}
+            text={t('No server of this source has it right now.')}
+            onRetry={() => goTo(() => onEpisode(episode))}
+          >
+            <button type="button" className="button" onClick={exit}>
+              {t('Back to its page')}
+            </button>
+          </Notice>
+        </div>
+      )}
 
-      if (!sequel) return false;
-      return getAvailableEpisodes(sequel) !== null;
-    }
-
-    return hasNext;
-  };
-
-  const handleSkipEvent = () => {
-    const video = videoRef.current;
-    if (!video || !skipEvents) return;
-    const currentEvent = AniSkip.getCurrentEvent(currentTime ?? 0, skipEvents);
-    if (!currentEvent) return;
-    if (currentEvent.skipType === SkipEventTypes.Outro) {
-      const duration = video.duration - currentEvent.interval.endTime;
-      console.log(duration);
-      if (STORE.get('autoplay_next') && duration < 10) {
-        canNextEpisode(episodeNumber) && changeEpisode(episodeNumber + 1);
-      } else video.currentTime = currentEvent.interval.endTime;
-    } else video.currentTime = currentEvent.interval.endTime;
-  };
-
-  return ReactDOM.createPortal(
-    show && (
-      <>
-        <div className="player-backdrop" onClick={handleExit} />
-        <div
-          className={`container ${fullscreen ? 'fullscreen' : ''} ${showControls ? 'show-controls' : ''} ${showPauseInfo ? 'show-pause-info' : ''}`}
-          onMouseMove={handleMouseMove}
-          ref={containerRef}
-        >
-          <div className="pause-info">
-            <div className="content">
-              <h1 className="you-are-watching">{t('You are watching')}</h1>
-              <h1 id="pause-info-anime-title">
-                {getTitle(listAnime.media)}
-              </h1>
-              <h1 id="pause-info-episode-title">{episodeTitle}</h1>
-              <h1 id="pause-info-episode-description">{episodeDescription}</h1>
-            </div>
+      {/* any finger or mouse on them keeps them here */}
+      <div className="player-ui" onPointerDown={wake} onPointerMove={wake}>
+        <header>
+          <IconButton icon={faArrowLeft} label={t('Back')} onClick={exit} />
+          <div>
+            <h1>{getTitle(media)}</h1>
+            {!movie && (
+              <p>
+                {t('Episode {n}', { n: episode })}
+                {episodeTitle && ` · ${episodeTitle}`}
+              </p>
+            )}
           </div>
-          {showSkipEvent && !/ $/.test(skipEvent) && (
-            <div
-              className="skip-button"
-              style={{
-                zIndex: '1000',
-                marginRight: '10px',
-                marginBottom: '20px',
-              }}
-            >
-              <ButtonMain
-                text={skipEvent}
-                icon={faFastForward}
-                tint="light"
-                onClick={handleSkipEvent}
+        </header>
+
+        <div className="player-bar">
+          <span className="glass" />
+          <Timeline videoRef={videoRef} parts={parts} />
+          <div className="buttons">
+            <IconButton
+              className="player-play"
+              icon={stopped ? faPlay : faPause}
+              label={t(stopped ? 'Play' : 'Pause')}
+              disabled={!source || failed}
+              onClick={togglePlay}
+            />
+            {onNext && (
+              <IconButton
+                icon={faForwardStep}
+                label={t('Next episode')}
+                onClick={() => goTo(onNext)}
+              />
+            )}
+            <div className="player-volume">
+              <IconButton
+                icon={volume ? faVolumeHigh : faVolumeXmark}
+                label={t('Mute')}
+                aria-pressed={!volume}
+                onClick={toggleMute}
+              />
+              <input
+                className="slider"
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={volume}
+                aria-label={t('Volume')}
+                style={{ '--at': volume } as React.CSSProperties}
+                onChange={({ target }) => changeVolume(Number(target.value))}
               />
             </div>
-          )}
-          <div
-            className={`shadow-controls ${showCursor ? 'show-cursor' : ''}`}
-            onClick={togglePlayingWithoutPropagation}
-            onDoubleClick={toggleFullScreenWithoutPropagation}
+            <span className="space" />
+            {!movie && (getAvailableEpisodes(media) ?? 0) > 1 && (
+              <IconButton
+                icon={faListUl}
+                label={t('Episodes')}
+                aria-expanded={panel === 'episodes'}
+                onClick={() => togglePanel('episodes')}
+              />
+            )}
+            <IconButton
+              icon={faGear}
+              label={t('Quality and speed')}
+              aria-expanded={panel === 'menu'}
+              disabled={!ready}
+              onClick={() => togglePanel('menu')}
+            />
+            {document.fullscreenEnabled && !OS.isAndroid && (
+              <IconButton
+                icon={fullscreen ? faCompress : faExpand}
+                label={t(fullscreen ? 'Exit Fullscreen' : 'Enter Fullscreen')}
+                onClick={toggleFullscreen}
+              />
+            )}
+          </div>
+        </div>
+      </div>
+
+      {offer && !panel && !failed && (fresh || shown) && (
+        <div className="player-offer">
+          <button
+            type="button"
+            className={`button ${offer === 'next' ? 'primary' : ''}`}
+            onClick={() => accept(offer)}
           >
-            <TopControls
-              listAnimeData={listAnime}
-              episodeNumber={episodeNumber}
-              episodeTitle={episodeTitle}
-              onExit={handleExit}
-              onClick={togglePlayingWithoutPropagation}
-              onDblClick={toggleFullScreenWithoutPropagation}
-            />
-            <MidControls
-              videoRef={videoRef}
-              playing={playing}
-              playVideo={playVideo}
-              pauseVideo={pauseVideo}
-              loading={loading}
-              onClick={togglePlayingWithoutPropagation}
-              onDblClick={toggleFullScreenWithoutPropagation}
-            />
-            <BottomControls
-              videoRef={videoRef}
-              containerRef={containerRef}
-              currentTime={currentTime}
-              duration={duration}
-              skipEvents={skipEvents}
-              buffered={buffered}
-              playVideo={playVideo}
-              pauseVideo={pauseVideo}
-              onClick={togglePlayingWithoutPropagation}
-              onDblClick={toggleFullScreenWithoutPropagation}
-              playing={playing}
-              onNextEpisode={
-                showNextEpisodeButton
-                  ? () => changeEpisode(episodeNumber + 1)
-                  : undefined
-              }
-              rightControls={
-                <PlayerMenuButtons
-                  videoRef={videoRef}
-                  hls={hlsData}
-                  getQualities={getQualities}
-                  onQualityChange={changeQuality}
-                  listAnimeData={listAnime}
-                  episodesInfo={episodeList}
-                  episodeNumber={episodeNumber}
-                  subtitleTracks={subtitleTracks}
-                  showPreviousEpisodeButton={showPreviousEpisodeButton}
-                  fullscreen={fullscreen}
-                  onSubtitleTrack={setSubtitleTrack}
-                  onFullScreentoggle={toggleFullScreen}
-                  onPiPToggle={togglePiP}
-                  onChangeEpisode={changeEpisode}
-                  onDropdownToggle={handleDropdownToggle}
-                />
+            {offerLabel(offer)}
+          </button>
+        </div>
+      )}
+
+      {panel === 'menu' && (
+        <PlayerMenu videoRef={videoRef} getQualities={getQualities} />
+      )}
+      {panel === 'episodes' && (
+        <aside
+          className="player-panel player-episodes glass"
+          aria-label={t('Episodes')}
+        >
+          <IconButton
+            className="icon-button close"
+            icon={faXmark}
+            label={t('Close')}
+            onClick={() => setPanel(undefined)}
+          />
+          <div ref={listRef}>
+            <EpisodesSection
+              media={media}
+              episodes={episodes}
+              art={art}
+              watched={watchedEpisodes(media.id!)}
+              current={episode}
+              onPlay={(chosen) =>
+                chosen === episode
+                  ? setPanel(undefined)
+                  : goTo(() => onEpisode(chosen))
               }
             />
           </div>
-          <video
-            id="video"
-            playsInline
-            ref={videoRef}
-            onKeyDown={handleKeydown}
-            onTimeUpdate={handleTimeUpdate}
-            onPause={() => {
-              handleVideoPause();
-              sendPresence();
-            }}
-            onPlaying={() => {
-              clearTimeout(stallTimerRef.current);
-              sendPresence();
-            }}
-            onRateChange={sendPresence}
-            onSeeking={handleSeeking}
-            onSeeked={() => {
-              handleSeeked();
-              sendPresence();
-            }}
-            onWaiting={handleWaiting}
-            onLoadedMetadata={sendPresence}
-            onEnded={handleVideoEnd}
-            onError={handleVideoError}
-            crossOrigin="anonymous"
-          ></video>
-        </div>
-        <Toaster />
-      </>
-    ),
-    videoPlayerRoot!,
+        </aside>
+      )}
+    </div>,
+    document.getElementById('video-player-root')!,
   );
 };
 

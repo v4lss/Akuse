@@ -162,6 +162,7 @@ export type Media = {
   popularity?: number;
   favourites?: number;
   isAdult?: boolean;
+  countryOfOrigin?: string;
   nextAiringEpisode?: AiringSchedule;
   airingSchedule?: AiringScheduleConnection;
   mediaListEntry?: MediaList;

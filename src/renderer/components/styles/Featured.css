@@ -1,0 +1,184 @@
+/* the first screen: the scene, the name of the anime and what to press */
+.body-container.home {
+  --clear: 38vh;
+  --covered: 96vh;
+}
+
+.now {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  gap: 28px;
+  /* the next row shows under it */
+  min-height: max(540px, calc(100vh - var(--top) - 76px));
+}
+
+/* shade for the text, from the corner it is in */
+.now::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--top)) calc(-1 * var(--right)) 0 calc(-1 * var(--left));
+  background: radial-gradient(
+    115% 105% at 0 100%,
+    rgb(11 11 13 / 0.94) 20%,
+    rgb(11 11 13 / 0.72) 48%,
+    transparent 82%
+  );
+  /* the tray has its own glass: from there on it gives way to the veil */
+  mask-image: linear-gradient(#000 68%, transparent);
+}
+
+.now .about {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  max-width: 640px;
+  animation: arrive 260ms ease-out;
+}
+
+.now h1 {
+  display: -webkit-box;
+  overflow: hidden;
+  /* room for the descenders that the clip would cut */
+  padding-bottom: 0.1em;
+  font-size: clamp(2.75rem, 5cqi, 5rem);
+  font-weight: 900;
+  line-height: 0.94;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.now .about .info {
+  color: var(--font-2);
+  font-size: 1.0625rem;
+  font-weight: 600;
+}
+
+.now .synopsis {
+  display: -webkit-box;
+  max-width: 56ch;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.now .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/* what the viewer is watching and what to start, on a piece of glass */
+.tray {
+  min-width: 0;
+  border-radius: var(--r-panel);
+}
+
+/* it is large and moves with the page: too much to blur in each frame of a phone */
+@media (hover: none) {
+  .tray {
+    --glass: rgb(14 14 17 / 0.76);
+    backdrop-filter: none;
+  }
+}
+
+/* the cards run under the edges of the glass */
+.tray .row {
+  --room: 20px;
+  display: flex;
+  gap: 32px;
+  margin: 0;
+  padding: 14px var(--room) 18px;
+  border-radius: inherit;
+}
+
+.tray .row-arrow {
+  top: calc(50% - 26px);
+}
+
+.tray .row-arrow.left {
+  left: 12px;
+}
+
+.tray .row-arrow.right {
+  right: 12px;
+}
+
+.tray .group > h2 {
+  position: sticky;
+  left: 0;
+  width: max-content;
+  margin-bottom: 10px;
+  font-size: 1.25rem;
+}
+
+.tray .group > div {
+  display: grid;
+  grid-auto-columns: clamp(168px, 14.5cqi, 232px);
+  grid-auto-flow: column;
+  gap: 14px;
+}
+
+.tray .card .title {
+  -webkit-line-clamp: 1;
+}
+
+.tray .card .info {
+  color: var(--font-2);
+}
+
+/* the one on the scene */
+.tray [aria-pressed='true'] .picture {
+  outline: 2px solid var(--font-1);
+  outline-offset: 2px;
+}
+
+@media (width < 600px) {
+  .body-container.home {
+    --clear: 30vh;
+    --covered: 78vh;
+  }
+
+  .now {
+    gap: 22px;
+    /* over the menu, that covers what comes next */
+    min-height: calc(100vh - var(--top) - var(--bar) - 20px);
+  }
+
+  .now::before {
+    background: linear-gradient(
+      to top,
+      rgb(11 11 13 / 0.94) 38%,
+      rgb(11 11 13 / 0.7) 58%,
+      transparent 86%
+    );
+  }
+
+  .now .synopsis {
+    -webkit-line-clamp: 2;
+  }
+}
+
+/* a phone on its side: first what to press */
+@media (height < 500px) {
+  .now {
+    min-height: 0;
+    padding-top: 12px;
+  }
+
+  .now::before {
+    background: linear-gradient(
+      to right,
+      rgb(11 11 13 / 0.94) 24%,
+      rgb(11 11 13 / 0.66) 56%,
+      transparent 92%
+    );
+  }
+
+  .now .synopsis {
+    display: none;
+  }
+}

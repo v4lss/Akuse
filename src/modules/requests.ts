@@ -1,4 +1,7 @@
 import axios from 'axios';
+import { toast } from 'react-hot-toast';
+
+import { t } from './i18n';
 
 var remainingRequests = 90;
 var resetTime = 0;
@@ -6,15 +9,26 @@ var lockUntil = 0;
 
 const delay = async (seconds: number) => new Promise((resolve) => setTimeout(resolve, seconds * 1000));
 
+/** waits, and says so: the page looks stuck meanwhile */
+const pause = async (seconds: number) => {
+  toast(
+    t('Too many requests to AniList: it answers again in {n} seconds.', {
+      n: Math.ceil(seconds),
+    }),
+    { id: 'anilist-wait', duration: seconds * 1000 },
+  );
+  await delay(seconds);
+};
+
 const handleRateLimiting = async (current: number) => {
   if (current < lockUntil)
-    await delay(lockUntil - current);
+    await pause(lockUntil - current);
 
   if (current >= resetTime)
     remainingRequests = 90;
 
   if (remainingRequests <= 0)
-    await delay(60);
+    await pause(60);
 };
 
 const handleResponseHeaders = (headers: any) => {
@@ -78,7 +92,7 @@ export const makeRequest = async (
       if (response && response.status === 429) {
         const retryAfter = parseInt(response.headers['retry-after'] || '60');
         lockUntil = current + retryAfter;
-        await delay(retryAfter);
+        await pause(retryAfter);
         return makeRequest(method, url, headers, options);
       }
 

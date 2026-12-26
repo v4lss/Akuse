@@ -1,0 +1,30 @@
+.filters .input[type='search'] {
+  width: 260px;
+}
+
+.choice small {
+  font-size: 0.875em;
+}
+
+/* everything here is in the list: nothing to mark */
+.library .saved {
+  display: none;
+}
+
+.only-here {
+  margin: -8px 0 24px;
+  color: var(--font-2);
+}
+
+@media (width < 600px) {
+  .filters .input[type='search'] {
+    flex: 1;
+    width: 0;
+    text-overflow: ellipsis;
+  }
+
+  /* as wide as what is chosen, not as the longest option: the rest is for the search */
+  .library .filters .select {
+    field-sizing: content;
+  }
+}

@@ -1,0 +1,65 @@
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.filters .input {
+  width: 110px;
+}
+
+/* the genres take their own line, each one on its own */
+.body-container > header > .choice {
+  flex-basis: 100%;
+  gap: 8px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.body-container > header > .choice label {
+  min-height: 38px;
+  border-radius: 19px 19px 4px 19px;
+  background: var(--fill);
+}
+
+.body-container > header > .choice label:has(:checked) {
+  background: var(--font-1);
+  color: var(--color-0);
+}
+
+@media (pointer: coarse) {
+  .body-container > header > .choice label {
+    min-height: 44px;
+    border-radius: 22px 22px 5px 22px;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .body-container > header > .choice label:not(:has(:checked)):hover {
+    background: var(--fill-hover);
+  }
+}
+
+/* what is shown is from before: the new one is on its way */
+.covers[data-waiting] {
+  opacity: 0.45;
+  transition: opacity var(--fast);
+}
+
+/* a phone: each group in one line that moves with the finger, up to the edges */
+@media (width < 600px), (height < 500px) {
+  .body-container > header > :is(.filters, .choice) {
+    flex: none;
+    flex-wrap: nowrap;
+    width: 100vw;
+    margin-inline: calc(-1 * var(--left));
+    padding-inline: var(--left);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .body-container > header > :is(.filters, .choice) > * {
+    flex: none;
+  }
+}

@@ -1,118 +1,106 @@
 import './styles/AutoUpdateModal.css';
 
-import ReactDOM from 'react-dom';
-import { ModalPage, ModalPageShadow, ModalPageSizeableContent } from './Modal';
-import { useEffect, useRef, useState } from 'react';
-import { ButtonMain } from '../Buttons';
-import {
-  faCloudDownload,
-} from '@fortawesome/free-solid-svg-icons';
 import { ipcRenderer, IpcRendererEvent } from 'electron';
+import { useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
+
 import { t } from '../../../modules/i18n';
+import { OS } from '../../../modules/os';
 import { NotesSection, parseReleaseNotes } from '../../../modules/releaseNotes';
+import Dialog from './Dialog';
 
-const modalsRoot = document.getElementById('modals-root');
+const megabytes = (bytes: number) => Math.round(bytes / 1024 / 1024);
 
-const AutoUpdateModal: React.FC<{ show: boolean; onClose: () => void }> = ({
-  show,
-  onClose,
-}) => {
-  const modalRef = useRef<HTMLDivElement>(null);
-
-  const [version, setVersion] = useState<string>('');
-  const [notes, setNotes] = useState<NotesSection[]>([]);
-  const [progressMB, setProgressMB] = useState<string>('');
-  const [totalMB, setTotalMB] = useState<string>('');
-  const [downloadedBarWidth, setDownloadedBarWidth] = useState<string>('0%');
+/** opens by itself when there is a new version */
+const AutoUpdateModal = () => {
+  const [update, setUpdate] = useState<{ version: string; notes: NotesSection[] }>();
+  /** undefined: not started */
+  const [download, setDownload] = useState<{ percent: number; total: number }>();
 
   useEffect(() => {
-    const showVersion = (_event: IpcRendererEvent, info: any) => {
-      setVersion(info.version);
-      setNotes(parseReleaseNotes(info.releaseNotes ?? ''));
-    };
-    const showProgress = (_event: IpcRendererEvent, info: any) => {
-      setProgressMB(((info.percent * info.total) / 100 / 1024 / 1024).toFixed(2));
-      setTotalMB((info.total / 1024 / 1024).toFixed(2));
-      setDownloadedBarWidth(`${info.percent}%`);
-    };
-    ipcRenderer.on('update-available-info', showVersion);
-    ipcRenderer.on('downloading', showProgress);
+    const show = (_event: IpcRendererEvent, info: any) =>
+      setUpdate({
+        version: info.version,
+        notes: parseReleaseNotes(info.releaseNotes ?? ''),
+      });
+    const progress = (_event: IpcRendererEvent, info: any) => setDownload(info);
+    ipcRenderer.on('update-available-info', show);
+    ipcRenderer.on('downloading', progress);
     return () => {
-      ipcRenderer.removeListener('update-available-info', showVersion);
-      ipcRenderer.removeListener('downloading', showProgress);
+      ipcRenderer.removeListener('update-available-info', show);
+      ipcRenderer.removeListener('downloading', progress);
     };
   }, []);
 
-  return ReactDOM.createPortal(
-    <>
-      <ModalPageShadow show={show} />
-      <ModalPage show={show} modalRef={modalRef} closeModal={onClose}>
-        <ModalPageSizeableContent
-          width={460}
-          closeModal={onClose}
-          title={t("New update available")}
+  if (!update) return null;
+  const { version, notes } = update;
+  const close = () => setUpdate(undefined);
+
+  const start = async () => {
+    if (OS.isWindows) setDownload({ percent: 0, total: 0 });
+    try {
+      await ipcRenderer.invoke('download-update');
+      close();
+    } catch (error) {
+      console.log(`update not downloaded: ${error}`);
+      toast.error(
+        t('The update could not be downloaded. Check your connection and try again.'),
+      );
+    }
+    setDownload(undefined);
+  };
+
+  return (
+    <Dialog title={t('Version {version} is out', { version })} onClose={close}>
+      <p>
+        {t(
+          OS.isWindows
+            ? 'When the download ends, akuse closes to install it and opens again.'
+            : 'It is downloaded from the akuse page, which opens in your browser.',
+        )}
+      </p>
+
+      {notes.length > 0 && (
+        <div
+          className="release-notes selectable"
+          role="region"
+          aria-label={t("What's new")}
+          tabIndex={0}
         >
-          <div className="auto-update-modal-content">
-            <div className="heading">
-              <span className="version">v{version}</span>
-              {/* <span className="date">2024-6-20</span> */}
-            </div>
-
-            <p>
-              {t(
-                'A new version of Akuse is available. Update and wait for it to finish to download the latest changes.',
-              )}
-            </p>
-
-            {notes.length > 0 && (
-              <div
-                className="release-notes"
-                role="region"
-                aria-label={t("What's new")}
-                tabIndex={0}
-              >
-                {notes.map(({ title, items }, index) => (
-                  <section key={index}>
-                    {title && <h2>{t(title)}</h2>}
-                    <ul>
-                      {items.map((item, number) => (
-                        <li key={number}>{item}</li>
-                      ))}
-                    </ul>
-                  </section>
+          {notes.map(({ title, items }) => (
+            <section key={title + items[0]}>
+              {title && <h3>{t(title)}</h3>}
+              <ul>
+                {items.map((item) => (
+                  <li key={item}>{item}</li>
                 ))}
-              </div>
-            )}
+              </ul>
+            </section>
+          ))}
+        </div>
+      )}
 
-            {totalMB && (
-              <div className="mb">
-                <span>
-                  {progressMB} / {totalMB} MB
-                </span>
-              </div>
-            )}
-            <div className="progress-bar">
-              <div
-                className="downloaded"
-                style={{ width: downloadedBarWidth }}
-              />
-            </div>
-
-            <div className="download-wrapper">
-              <ButtonMain
-                text={t('Download')}
-                tint="primary"
-                icon={faCloudDownload}
-                onClick={() => {
-                  ipcRenderer.send('download-update');
-                }}
-              />
-            </div>
-          </div>
-        </ModalPageSizeableContent>
-      </ModalPage>
-    </>,
-    modalsRoot!,
+      {download ? (
+        <label className="download">
+          <progress max={100} value={download.percent} />
+          {download.total
+            ? t('{done} of {total} MB', {
+                done: megabytes((download.percent * download.total) / 100),
+                total: megabytes(download.total),
+              })
+            : t('Downloading')}
+        </label>
+      ) : (
+        <div className="actions">
+          <button type="button" className="button primary" onClick={start}>
+            {t('Download')}
+          </button>
+          <button type="button" className="button" onClick={close}>
+            {t('Later')}
+          </button>
+        </div>
+      )}
+    </Dialog>
   );
 };
 

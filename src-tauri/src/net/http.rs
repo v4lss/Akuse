@@ -47,8 +47,7 @@ pub async fn http_request(client: State<'_, reqwest::Client>, request: HttpReque
         Rule::SameOrigin(origin) => {
             builder = builder
                 .header("Referer", format!("{origin}/"))
-                .header("Origin", origin)
-                .header("X-Requested-With", "XMLHttpRequest");
+                .header("Origin", origin);
         }
     }
     if let Some(body) = request.body {

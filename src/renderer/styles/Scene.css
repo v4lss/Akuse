@@ -1,0 +1,72 @@
+.scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.scene .layer {
+  position: absolute;
+  inset: 0;
+  animation: arrive 480ms ease-out;
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+  }
+}
+
+.scene :is(img, canvas) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* sharp over soft: it leaves as the page scrolls, and the lens breathes */
+.scene img {
+  object-fit: cover;
+  object-position: 50% 20%;
+  transition: opacity 320ms ease-out;
+  animation: defocus linear both;
+  animation-timeline: --page;
+  animation-range: 0 62vh;
+}
+
+@keyframes defocus {
+  to {
+    opacity: 0;
+    transform: scale(1.05);
+  }
+}
+
+.scene[data-far] img {
+  opacity: 0;
+  animation: none;
+}
+
+.scene [data-shape='banner'] img {
+  height: auto;
+  mask-image: linear-gradient(#000 50%, transparent);
+}
+
+/* a cover is too narrow: sharp on the right, it melts into its own blur */
+.scene [data-shape='cover'] img {
+  left: auto;
+  width: auto;
+  max-width: 60%;
+  mask-image: linear-gradient(90deg, transparent, #000 55%),
+    linear-gradient(#000 45%, transparent);
+  mask-composite: intersect;
+}
+
+/* on a phone it is at the top, as tall as a cover, and the page comes under it */
+@media (width < 600px) {
+  .scene .layer img {
+    width: 100%;
+    max-width: none;
+    height: min(76vh, 142vw);
+    object-position: 50% 0;
+    mask-image: linear-gradient(#000 52%, transparent);
+  }
+}

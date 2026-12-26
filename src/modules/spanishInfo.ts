@@ -3,6 +3,7 @@ import Store from 'electron-store';
 
 import type { Media } from '../types/anilistGraphQLTypes';
 import { browserFetch } from '../tauri/http';
+import { tidyText } from './episodesInfo';
 import { isOwnAnime } from './ownCatalog';
 import AnimeAV1API from './providers/animeav1';
 import { getParsedAnimeTitles } from './utils';
@@ -330,7 +331,8 @@ const translateAll = async <T extends { summary?: string | null }>(
     Object.fromEntries(
       Object.entries(episodes).map(([episode, info]) => [
         episode,
-        done[episode] ? { ...info, summary: done[episode] } : info,
+        // saved before the source was cut
+        done[episode] ? { ...info, summary: tidyText(done[episode]) } : info,
       ]),
     ) as Record<string, T>;
 

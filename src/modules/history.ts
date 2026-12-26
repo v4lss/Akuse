@@ -3,6 +3,17 @@ import Store from "electron-store";
 
 const store = new Store();
 var history = (store.get('history') || { entries: {} }) as History;
+
+const listeners = new Set<() => void>();
+
+/** calls back when something is watched, or the history is cleared */
+export const onHistoryChange = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
+
 /**
  * Get the history entry for the anime's id.
  *
@@ -50,39 +61,28 @@ export const setHistory = (
 ) => {
   history = newHistory;
   store.set('history', newHistory);
+  listeners.forEach((listener) => listener());
 }
 
 /**
  * Update the anime's entry
  *
  * @param animeHistory
+ * @param notify false: nothing on screen has to change yet (the player saves
+ *   the time every so often)
  */
 export const setAnimeHistory = (
-  animeHistory: AnimeHistoryEntry
+  animeHistory: AnimeHistoryEntry,
+  notify = true
 ) => {
   const listAnimeData = animeHistory.data;
   const animeId = (listAnimeData.media.id || listAnimeData.media.mediaListEntry && listAnimeData.media.mediaListEntry.id) as number
 
-  history.entries[animeId] = animeHistory;
+  // the related and recommended anime are most of the data, and the whole
+  // history is written on every change: only the anime itself is kept
+  const { relations, recommendations, ...media } = listAnimeData.media;
+  history.entries[animeId] = { ...animeHistory, data: { ...listAnimeData, media } };
 
   store.set('history', history);
-}
-
-/**
- * Get the last watched episode from an anime.
- *
- * @param animeId
- * @returns last watched episode
- */
-export const getLastWatchedEpisode = (
-  animeId: number
-): EpisodeHistoryEntry | undefined => {
-  const animeHistory = getAnimeHistory(animeId) as AnimeHistoryEntry;
-
-  if(animeHistory === undefined)
-    return;
-
-  return Object.values(animeHistory?.history).reduce((latest, current) => {
-    return current.timestamp > latest.timestamp ? current : latest;
-  }, Object.values(animeHistory.history)[0]);
+  if (notify) listeners.forEach((listener) => listener());
 }

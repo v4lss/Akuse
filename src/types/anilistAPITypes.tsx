@@ -1,14 +1,5 @@
 import { Media, PageInfo } from "./anilistGraphQLTypes"
 
-export type UserInfo = {
-  id: number
-  name: string
-  avatar?: {
-    large?: string
-    medium?: string
-  }
-}
-
 export type AnimeData = {
   media?: Media[]
   pageInfo?: PageInfo
@@ -19,6 +10,8 @@ export type ListAnimeData = {
   mediaId: number | null
   progress?: number | null
   media: Media
+  /** when the account's list entry last changed, in milliseconds */
+  updatedAt?: number
 }
 
 export type TrendingAnime = AnimeData

@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="108" height="108" viewBox="0 0 108 108">
+  <linearGradient id="a" x2="0" y2="1">
+    <stop stop-color="#fff"/>
+    <stop offset="1" stop-color="#eee"/>
+  </linearGradient>
+  <path fill="url(#a)" fill-rule="evenodd" transform="translate(34 34) scale(1.25)" d="M16 0a16 16 0 1 0 0 32h13.5a2.5 2.5 0 0 0 2.5-2.5V16A16 16 0 0 0 16 0Zm0 6.4a9.6 9.6 0 1 1 0 19.2 9.6 9.6 0 0 1 0-19.2Z"/>
+</svg>

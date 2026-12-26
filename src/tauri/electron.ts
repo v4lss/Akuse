@@ -9,8 +9,9 @@ import { getVersion } from '@tauri-apps/api/app';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import { openUrl } from '@tauri-apps/plugin-opener';
 import Store from './store';
-import { t } from '../modules/i18n';
+import { OS } from '../modules/os';
 import { logOut } from '../modules/akuseAccount';
+import { idlePresence } from '../modules/presence';
 import {
   OPEN_NEW_ISSUE_URL,
   RELEASES_URL,
@@ -27,27 +28,11 @@ const emit = (channel: string, ...args: any[]) =>
 
 const LATEST_RELEASE_API = 'https://api.github.com/repos/v4lss/Akuse/releases/latest';
 
-/* Discord: the texts are built here (they need the app language) */
-// Discord rejects the whole status if one text has 1 or over 128 characters
-const presenceText = (text: string, fallback: string) =>
-  text?.length > 1 ? text.slice(0, 128) : fallback;
-
-const setPresence = async (data: any = {}) => {
-  const { getRandomDiscordPhrase } = await import('../modules/utils');
+/** what Discord shows; null: the viewer turned it off */
+const setPresence = (activity: object = idlePresence()) => {
+  if (OS.isAndroid) return;
   invoke('set_presence', {
-    activity: {
-      details: presenceText(data.details, t('🌸 Watch anime without ads.')),
-      state: presenceText(data.state, getRandomDiscordPhrase()),
-      // null: no clock (paused); undefined: counting from now
-      startTimestamp:
-        data.startTimestamp === null ? null : data.startTimestamp || Date.now(),
-      endTimestamp: data.endTimestamp ?? null,
-      largeImageKey: data.largeImageKey || 'icon',
-      largeImageText: presenceText(data.largeImageText, 'Akuse'),
-      smallImageKey: data.smallImageKey ?? null,
-      buttons: data.buttons || [{ label: t('Download Akuse'), url: RELEASES_URL }],
-      watching: !!data.watching,
-    },
+    activity: STORE.get('discord') === false ? null : activity,
   }).catch(console.error);
 };
 
@@ -84,24 +69,24 @@ const latestRelease = async () => {
   }
 };
 
-const checkForUpdates = async () => {
-  if (process.env.NODE_ENV !== 'production') return;
-  try {
-    const release = await latestRelease();
-    const current = await getVersion();
-    if (!release.installer || !isNewer(release.tag, current)) return;
+/** opens the window of the newer version, if there is one */
+const checkForUpdates = async (): Promise<boolean> => {
+  const release = await latestRelease();
+  const current = await getVersion();
+  if (!release.installer || !isNewer(release.tag, current)) return false;
 
-    installerUrl = release.installer;
-    emit('auto-update');
-    emit('update-available-info', {
-      version: release.tag.replace(/^v/, ''),
-      releaseNotes: release.notes,
-    });
-  } catch (error) {
-    const { message, code, response } = (error ?? {}) as any;
-    console.log(`update check failed: ${code ?? ''} ${response?.status ?? ''} ${message ?? error}`);
-  }
+  installerUrl = release.installer;
+  emit('auto-update');
+  emit('update-available-info', {
+    version: release.tag.replace(/^v/, ''),
+    releaseNotes: release.notes,
+  });
+  return true;
 };
+
+/** the installer is for Windows, and closes akuse; the rest get theirs from the releases page */
+const downloadUpdate = () =>
+  OS.isWindows ? invoke('install_update', { url: installerUrl }) : openUrl(RELEASES_URL);
 
 const handlers: Record<string, (...args: any[]) => void> = {
   'open-sponsor-url': () => openUrl(SPONSOR_URL),
@@ -113,11 +98,6 @@ const handlers: Record<string, (...args: any[]) => void> = {
   'minimize-window': () => getCurrentWindow().minimize(),
   'toggle-maximize-window': () => getCurrentWindow().toggleMaximize(),
   'close-window': () => getCurrentWindow().close(),
-  'download-update': () => {
-    // the installer is for Windows: on Linux the releases page has the packages
-    if (process.platform !== 'win32') openUrl(RELEASES_URL);
-    else if (installerUrl) invoke('install_update', { url: installerUrl }).catch(console.error);
-  },
 };
 
 export const ipcRenderer = {
@@ -127,7 +107,8 @@ export const ipcRenderer = {
     else console.warn(`ipc channel not handled: ${channel}`);
   },
   async invoke(channel: string) {
-    if (channel === 'get-is-packaged') return process.env.NODE_ENV === 'production';
+    if (channel === 'check-for-updates') return checkForUpdates();
+    if (channel === 'download-update') return downloadUpdate();
     throw new Error(`ipc channel not handled: ${channel}`);
   },
   on(channel: string, listener: Listener) {
@@ -206,4 +187,12 @@ if (STORE.get('account') !== 'akuse') {
   STORE.delete('access_token');
 }
 setPresence();
-setTimeout(checkForUpdates, 3000);
+if (process.env.NODE_ENV === 'production')
+  setTimeout(
+    () =>
+      checkForUpdates().catch((error) => {
+        const { message, code, response } = (error ?? {}) as any;
+        console.log(`update check failed: ${code ?? ''} ${response?.status ?? ''} ${message ?? error}`);
+      }),
+    3000,
+  );

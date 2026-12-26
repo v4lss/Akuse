@@ -1,7 +1,8 @@
 export type EpisodeInfo = {
   image?: string;
   title?: {
-    en?: string
+    en?: string;
+    es?: string;
   }
   summary?: string
   airdate?: string

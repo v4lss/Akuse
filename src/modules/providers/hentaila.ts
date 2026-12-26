@@ -1,7 +1,6 @@
 import axios from 'axios';
 
-import { normalizeTitle } from '../latinoCatalog';
-import { searchAllTitles } from './parallelSearch';
+import { matchByTitle } from './parallelSearch';
 import { type EpisodeSource, pickServer } from './servers';
 
 /**
@@ -12,7 +11,8 @@ import { type EpisodeSource, pickServer } from './servers';
  *   - /media/<slug>/<n>      -> episode page, servers inline as
  *                               {server:"MP4Upload",url:"..."}
  *
- * Playback uses MP4Upload (direct mp4).
+ * Playback uses the fastest server that akuse's own player can open
+ * (servers.ts).
  */
 
 const BASE_URL = 'https://hentaila.com';
@@ -65,23 +65,9 @@ class HentaiLAAPI {
    * entry whose title is the same as one of the AniList titles
    * @throws if the site can't be reached
    */
-  searchMatchInProvider = async (
+  searchMatchInProvider = (
     animeTitles: string[],
-  ): Promise<HentaiLAResult | null> => {
-    const searchFor = searchAllTitles(animeTitles, this.search);
-    for (const animeTitle of animeTitles) {
-      if (!animeTitle) continue;
-      const target = normalizeTitle(animeTitle);
-      if (!target) continue;
-
-      const results = await searchFor(animeTitle);
-      const match = results.find(
-        (result) => normalizeTitle(result.title) === target,
-      );
-      if (match) return match;
-    }
-    return null;
-  };
+  ): Promise<HentaiLAResult | null> => matchByTitle(animeTitles, this.search);
 
   getEpisodeSource = async (
     animeId: string,

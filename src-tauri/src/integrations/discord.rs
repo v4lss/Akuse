@@ -23,38 +23,48 @@ pub struct Button {
 }
 
 #[derive(Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Kind {
+    Idle,
+    Watching,
+    Listening,
+}
+
+#[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Presence {
+    kind: Kind,
     details: String,
     state: String,
     // JS numbers (the player computes them from currentTime: decimals)
     start_timestamp: Option<f64>,
     end_timestamp: Option<f64>,
     large_image_key: String,
-    large_image_text: String,
     small_image_key: Option<String>,
+    // page of the anime, on AniList
+    url: Option<String>,
     buttons: Vec<Button>,
-    // "Watching": Discord then draws the episode's progress bar
-    #[serde(default)]
-    watching: bool,
 }
 
-pub struct Discord(Mutex<mpsc::Sender<Presence>>);
+/// None: the viewer turned it off
+type Status = Option<Presence>;
+
+pub struct Discord(Mutex<mpsc::Sender<Status>>);
 
 impl Discord {
     pub fn start() -> Self {
-        let (sender, receiver) = mpsc::channel::<Presence>();
+        let (sender, receiver) = mpsc::channel::<Status>();
         std::thread::spawn(move || run(&receiver));
         Self(Mutex::new(sender))
     }
 }
 
-fn run(receiver: &Receiver<Presence>) {
+fn run(receiver: &Receiver<Status>) {
     let mut client: Option<DiscordIpcClient> = None;
-    let mut current: Option<Presence> = None;
+    let mut current: Status = None;
     loop {
         match receiver.recv_timeout(CHECK) {
-            Ok(presence) => current = Some(settle(receiver, presence)),
+            Ok(status) => current = settle(receiver, status),
             Err(RecvTimeoutError::Timeout) => {
                 // Discord answers every message: no answer means it was closed
                 if client.as_mut().is_some_and(ping) {
@@ -64,28 +74,39 @@ fn run(receiver: &Receiver<Presence>) {
             }
             Err(RecvTimeoutError::Disconnected) => return,
         }
-        let Some(presence) = &current else { continue };
+        let Some(presence) = &current else {
+            // Discord removes the status when the connection closes
+            if let Some(mut open) = client.take() {
+                let _ = open.close();
+            }
+            continue;
+        };
         // one retry with a fresh connection (Discord restarted)
         for _ in 0..2 {
             if client.is_none() {
                 client = connect();
             }
             let Some(connected) = client.as_mut() else { break };
-            if connected.set_activity(build(presence)).and_then(|()| connected.recv()).is_ok() {
-                break;
+            match connected.set_activity(build(presence)).and_then(|()| connected.recv()) {
+                Ok((_, answer)) => {
+                    if answer["evt"] == "ERROR" {
+                        eprintln!("status not shown on Discord: {}", answer["data"]["message"]);
+                    }
+                    break;
+                }
+                Err(_) => client = None,
             }
-            client = None;
         }
     }
 }
 
 /// the last of the changes that arrive together
-fn settle(receiver: &Receiver<Presence>, mut presence: Presence) -> Presence {
+fn settle(receiver: &Receiver<Status>, mut status: Status) -> Status {
     std::thread::sleep(SETTLE);
     while let Ok(newer) = receiver.try_recv() {
-        presence = newer;
+        status = newer;
     }
-    presence
+    status
 }
 
 fn connect() -> Option<DiscordIpcClient> {
@@ -98,23 +119,27 @@ fn ping(client: &mut DiscordIpcClient) -> bool {
 }
 
 fn build(p: &Presence) -> activity::Activity<'_> {
-    let mut assets = activity::Assets::new()
-        .large_image(&p.large_image_key)
-        .large_text(&p.large_image_text);
+    // in the list of friends: "Watching akuse", then "Watching {title}"
+    let (kind, shown) = match p.kind {
+        Kind::Idle => (activity::ActivityType::Watching, activity::StatusDisplayType::Name),
+        Kind::Watching => (activity::ActivityType::Watching, activity::StatusDisplayType::Details),
+        Kind::Listening => (activity::ActivityType::Listening, activity::StatusDisplayType::Details),
+    };
+    let mut assets = activity::Assets::new().large_image(&p.large_image_key);
     if let Some(small) = &p.small_image_key {
         assets = assets.small_image(small);
     }
-    let kind = if p.watching {
-        activity::ActivityType::Watching
-    } else {
-        activity::ActivityType::Playing
-    };
     let mut activity = activity::Activity::new()
         .activity_type(kind)
+        .status_display_type(shown)
         .details(&p.details)
         .state(&p.state)
-        .assets(assets)
         .buttons(p.buttons.iter().map(|b| activity::Button::new(&b.label, &b.url)).collect());
+    // it opens from the title and from the cover
+    if let Some(url) = &p.url {
+        activity = activity.details_url(url);
+        assets = assets.large_url(url);
+    }
     // paused: leave the times out. Sent empty, Discord kept a clock running
     if let Some(start) = p.start_timestamp {
         let mut timestamps = activity::Timestamps::new().start(start as i64);
@@ -123,7 +148,7 @@ fn build(p: &Presence) -> activity::Activity<'_> {
         }
         activity = activity.timestamps(timestamps);
     }
-    activity
+    activity.assets(assets)
 }
 
 #[cfg(test)]
@@ -132,16 +157,42 @@ mod tests {
 
     fn presence(start: Option<f64>, end: Option<f64>) -> Presence {
         Presence {
-            details: "Watching".into(),
-            state: "Ep. 1".into(),
+            kind: Kind::Watching,
+            details: "An anime".into(),
+            state: "Episode 1".into(),
             start_timestamp: start,
             end_timestamp: end,
             large_image_key: "icon".into(),
-            large_image_text: "Akuse".into(),
             small_image_key: None,
+            url: None,
             buttons: vec![],
-            watching: true,
         }
+    }
+
+    /// what the interface sends, and what Discord gets
+    #[test]
+    fn the_title_is_shown_and_opens_its_page() {
+        let sent = |kind: &str, url: Option<&str>| {
+            let presence: Presence = serde_json::from_value(serde_json::json!({
+                "kind": kind,
+                "details": "An anime",
+                "state": "Episode 1",
+                "largeImageKey": "https://example.com/cover.jpg",
+                "url": url,
+                "buttons": [],
+            }))
+            .unwrap();
+            serde_json::to_value(build(&presence)).unwrap()
+        };
+        let page = "https://anilist.co/anime/1";
+        let watching = sent("watching", Some(page));
+        assert_eq!((&watching["type"], &watching["status_display_type"]), (&3.into(), &2.into()));
+        assert_eq!((&watching["details_url"], &watching["assets"]["large_url"]), (&page.into(), &page.into()));
+        let song = sent("listening", None);
+        assert_eq!((&song["type"], &song["status_display_type"]), (&2.into(), &2.into()));
+        assert!(song.get("details_url").is_none());
+        let idle = sent("idle", None);
+        assert_eq!((&idle["type"], &idle["status_display_type"]), (&3.into(), &0.into()));
     }
 
     #[test]
@@ -155,15 +206,18 @@ mod tests {
     #[test]
     fn only_the_last_change_is_sent() {
         let (sender, receiver) = mpsc::channel();
-        sender.send(presence(Some(2.0), None)).unwrap();
-        sender.send(presence(None, None)).unwrap();
-        let last = settle(&receiver, presence(Some(1.0), None));
-        assert!(last.start_timestamp.is_none());
+        sender.send(Some(presence(Some(2.0), None))).unwrap();
+        sender.send(Some(presence(None, None))).unwrap();
+        let last = settle(&receiver, Some(presence(Some(1.0), None)));
+        assert!(last.unwrap().start_timestamp.is_none());
         assert!(receiver.try_recv().is_err());
+        // turned off right after a change
+        sender.send(None).unwrap();
+        assert!(settle(&receiver, Some(presence(None, None))).is_none());
     }
 }
 
 #[tauri::command]
-pub fn set_presence(discord: State<'_, Discord>, activity: Presence) {
+pub fn set_presence(discord: State<'_, Discord>, activity: Option<Presence>) {
     let _ = discord.0.lock().unwrap().send(activity);
 }

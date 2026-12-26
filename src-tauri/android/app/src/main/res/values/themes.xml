@@ -1,0 +1,7 @@
+<resources>
+    <!-- the app is always dark: this is what shows until the page is ready -->
+    <style name="Theme.akuse" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">#0B0B0D</item>
+        <item name="android:colorBackground">#0B0B0D</item>
+    </style>
+</resources>

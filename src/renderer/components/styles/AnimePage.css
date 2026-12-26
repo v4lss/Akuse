@@ -1,0 +1,205 @@
+.anime-page {
+  --clear: 8vh;
+  --covered: max(52vh, 480px);
+  position: absolute;
+  z-index: 10;
+  inset: 0;
+  outline: 0;
+}
+
+.anime-page .page-head .picture {
+  --shape: 5 / 7;
+  flex: none;
+  width: 220px;
+  box-shadow: 0 18px 48px rgb(0 0 0 / 0.45);
+  view-transition-name: cover;
+}
+
+/* only the page on top takes part in the change of page */
+.anime-page[inert] .picture {
+  view-transition-name: none;
+}
+
+.anime-page .actions .select {
+  background-color: var(--over);
+}
+
+.anime-page .actions .icon-button {
+  background: var(--over);
+}
+
+.anime-page .actions [aria-pressed='true'] {
+  color: var(--color-important);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .anime-page .actions :is(.select, .icon-button):hover {
+    background-color: var(--over-hover);
+  }
+}
+
+.anime-page .wait {
+  padding-right: 10px;
+  font: 700 1.25rem/1.2 var(--condensed);
+}
+
+.anime-page .details {
+  display: grid;
+  grid-template-columns: minmax(0, 65ch) minmax(0, 1fr);
+  gap: 24px 64px;
+  margin-top: 32px;
+}
+
+.anime-page .synopsis {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+
+.anime-page .synopsis.open {
+  display: block;
+}
+
+.anime-page .synopsis.loading-block {
+  height: 6rem;
+}
+
+.anime-page dl {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  margin: 0;
+}
+
+.anime-page dl > div {
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  align-items: baseline;
+}
+
+.anime-page dt {
+  color: var(--font-3);
+}
+
+.anime-page dd {
+  margin: 0;
+}
+
+/* the episode that the main button plays */
+.card[aria-current] .picture {
+  outline: 2px solid var(--font-1);
+  outline-offset: 2px;
+}
+
+.card .summary {
+  display: -webkit-box;
+  margin-top: 6px;
+  overflow: hidden;
+  color: var(--font-2);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.tag.number {
+  min-width: 32px;
+  padding-inline: 8px;
+  font: 800 1.125rem/1.35 var(--condensed);
+  text-align: center;
+}
+
+@container page (width < 900px) {
+  .anime-page .details {
+    grid-template-columns: minmax(0, 65ch);
+  }
+}
+
+@media (width < 960px) {
+  .anime-page .page-head .picture {
+    width: 160px;
+  }
+}
+
+@media (width < 600px) {
+  .anime-page {
+    --clear: 24vh;
+    --covered: max(58vh, 440px);
+  }
+
+  .anime-page .page-head {
+    padding-top: min(44vh, 80vw);
+  }
+
+  /* it is the scene, as wide as the screen */
+  .anime-page .page-head .picture {
+    display: none;
+  }
+
+  /* the heart goes beside the white button: at the end it is alone in a row */
+  .anime-page .actions .primary {
+    order: -2;
+  }
+
+  .anime-page .actions .primary ~ .icon-button {
+    order: -1;
+  }
+
+  .anime-page dl > div {
+    grid-template-columns: 6.5rem minmax(0, 1fr);
+  }
+}
+
+/* the genres: as tall as a finger, and no line covers the one above */
+@media (pointer: coarse) {
+  .anime-page dd:has(.link) {
+    line-height: 44px;
+  }
+
+  .anime-page dd .link {
+    padding-block: 13px;
+  }
+}
+
+/* a phone on its side: the buttons are already where the art ends */
+@media (height < 500px) {
+  .anime-page {
+    --clear: 0px;
+    --covered: 330px;
+  }
+}
+
+/* the episodes where it is narrow: a list, with the picture at the left */
+@container page (width < 540px) {
+  .covers.stills {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+
+  .stills > .card {
+    grid-template-columns: 152px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    column-gap: 14px;
+  }
+
+  .stills .picture {
+    grid-row: 1 / 3;
+  }
+
+  .stills .corner {
+    right: auto;
+    width: 152px;
+  }
+
+  .stills .title {
+    margin-top: 4px;
+  }
+
+  .stills .summary {
+    grid-column: 1 / -1;
+    margin-top: 8px;
+    -webkit-line-clamp: 2;
+  }
+}

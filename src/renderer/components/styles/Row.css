@@ -1,0 +1,79 @@
+.row-frame {
+  position: relative;
+}
+
+.covers.row {
+  /* room for the focus ring of the cards at the ends */
+  --room: 6px;
+  margin: calc(-1 * var(--room));
+  padding: var(--room);
+  overflow-x: auto;
+  scroll-behavior: smooth;
+  scroll-padding-inline: var(--room);
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.covers.row > * {
+  scroll-snap-align: start;
+}
+
+.row-arrow {
+  position: absolute;
+  z-index: 2;
+  /* centred on the picture: the titles under it take up to 80px */
+  top: calc(50% - 62px);
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid var(--glass-line);
+  border-radius: 50%;
+  background: var(--color-3);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.5);
+  opacity: 0;
+  transition:
+    opacity var(--fast),
+    background-color var(--fast),
+    transform var(--fast);
+}
+
+.row-arrow.left {
+  left: -24px;
+}
+
+.row-arrow.right {
+  right: -24px;
+}
+
+.row-frame:has(:focus-visible) .row-arrow {
+  opacity: 1;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row-frame:hover .row-arrow {
+    opacity: 1;
+  }
+
+  .row-arrow:hover {
+    background: var(--color-4);
+  }
+}
+
+/* a finger moves the row */
+@media (hover: none) {
+  .row-arrow {
+    display: none;
+  }
+}
+
+.row-arrow:active {
+  transform: scale(0.94);
+}
+
+/* from one edge of the screen to the other */
+@media (width < 600px) {
+  .covers.row {
+    --room: var(--left);
+  }
+}

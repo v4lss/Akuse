@@ -72,7 +72,6 @@ const configuration: webpack.Configuration = {
     alias: {
       electron$: path.join(adapters, 'electron.ts'),
       'electron-store$': path.join(adapters, 'store.ts'),
-      os$: path.join(adapters, 'os.ts'),
       // one axios for the app and the provider libraries (Rust adapter)
       axios$: path.dirname(require.resolve('axios/package.json')),
     },
@@ -101,7 +100,10 @@ const configuration: webpack.Configuration = {
     }),
     new webpack.DefinePlugin({
       'process.env.NODE_ENV': JSON.stringify(isDev ? 'development' : 'production'),
-      'process.platform': JSON.stringify(process.platform),
+      // Android is built from another system: Tauri says which one it is for
+      'process.platform': JSON.stringify(
+        process.env.TAURI_ENV_PLATFORM === 'android' ? 'android' : process.platform,
+      ),
       'process.type': '"renderer"',
     }),
     new HtmlWebpackPlugin({

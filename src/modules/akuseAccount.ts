@@ -33,6 +33,15 @@ interface Row {
 
 const rows = new Map<number, Row>();
 let loaded: Promise<void> | null = null;
+const listeners = new Set<() => void>();
+
+/** calls back when an anime is added to the list, changed or removed */
+export const onListChange = (listener: () => void) => {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+};
 
 const userId = async () => {
   const { data, error } = await supabase.auth.getSession();
@@ -102,6 +111,7 @@ export const saveEntry = async (
       .upsert({ ...row, user_id: user.id }, { onConflict: 'user_id,media_id' });
     if (error) throw error;
     rows.set(mediaId, row);
+    listeners.forEach((listener) => listener());
     return mediaId;
   } catch (error) {
     console.log('list update failed: ' + (error as Error).message);
@@ -115,6 +125,7 @@ export const deleteEntry = async (mediaId: number): Promise<boolean> => {
     const { error } = await supabase.from('anime_list').delete().eq('media_id', mediaId);
     if (error) throw error;
     rows.delete(mediaId);
+    listeners.forEach((listener) => listener());
     return true;
   } catch (error) {
     console.log('list delete failed: ' + (error as Error).message);
@@ -130,6 +141,8 @@ export const viewerInfo = async () => {
     name: (user.user_metadata?.username as string) || user.email?.split('@')[0] || '',
     email: user.email ?? '',
     avatar: avatar ? { medium: avatar, large: avatar } : {},
+    since: user.created_at,
+    favourites: (user.user_metadata?.favourites ?? []) as number[],
     options: { displayAdultContent: STORE.get('adult_content') === true },
   };
 };
@@ -138,6 +151,12 @@ export const viewerInfo = async () => {
 
 export const setUsername = async (username: string) => {
   const { error } = await supabase.auth.updateUser({ data: { username } });
+  return error?.message ?? null;
+};
+
+/** anime shown on the profile */
+export const setFavourites = async (favourites: number[]) => {
+  const { error } = await supabase.auth.updateUser({ data: { favourites } });
   return error?.message ?? null;
 };
 

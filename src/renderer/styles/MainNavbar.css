@@ -1,218 +1,212 @@
-/* top bar under the window controls: sections on the left, search,
-   settings and profile on the right. Same background as the window
-   controls so both read as one frame around the page. */
-nav.main {
+.brand {
   position: fixed;
-  top: var(--height-window-controls);
-  left: 0;
-  right: 0;
-  z-index: 15;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  height: var(--height-navbar);
-  padding: 0 45px;
-  background-color: var(--color-0);
-  border-bottom: 1px solid var(--color-2);
-}
-
-nav.main .nav-links {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-nav.main .nav-link,
-nav.main .icon-button,
-nav.main .login-button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 14px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--font-2);
-  font-family: inherit;
-  font-size: 0.95rem;
-  font-weight: 500;
-  text-decoration: none;
-  cursor: pointer;
-  transition: background-color var(--transition), color var(--transition);
-}
-
-nav.main .nav-link:hover,
-nav.main .icon-button:hover,
-nav.main .login-button:hover {
-  background-color: var(--color-2);
-  color: var(--font-1);
-}
-
-/* current section: white text with a pink underline (not color alone) */
-nav.main .nav-link.active,
-nav.main .icon-button.active {
-  color: var(--font-1);
-  font-weight: 700;
-  box-shadow: inset 0 -2px 0 var(--color-important);
-  border-radius: 8px 8px 0 0;
-}
-
-nav.main .nav-link.active svg,
-nav.main .icon-button.active svg {
-  color: var(--color-important);
-}
-
-nav.main .nav-actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-nav.main .icon-button {
-  justify-content: center;
-  width: 40px;
-  padding: 0;
-  font-size: 1.1rem;
-}
-
-/* search field */
-nav.main .nav-search {
-  position: relative;
-  display: flex;
-  align-items: center;
-  margin: 0;
-}
-
-nav.main .nav-search .search-icon {
-  position: absolute;
-  left: 14px;
-  color: var(--font-3);
+  z-index: 40;
+  top: 14px;
+  left: 30px;
+  width: 36px;
+  height: 36px;
+  fill: var(--font-1);
   pointer-events: none;
 }
 
-nav.main .nav-search input {
-  width: 280px;
-  height: 40px;
-  padding: 0 38px 0 40px;
-  border: 1px solid var(--color-3);
-  border-radius: 8px;
-  background-color: var(--color-2);
-  color: var(--font-1);
-  font-family: inherit;
-  font-size: 0.95rem;
-  transition: border-color var(--transition), background-color var(--transition);
+/* a piece of glass at the left edge, as tall as what it holds */
+.rail {
+  position: fixed;
+  z-index: 40;
+  top: 50%;
+  left: 16px;
+  display: grid;
+  gap: 10px;
+  width: var(--rail);
+  max-height: calc(100vh - 2 * var(--topbar));
+  padding: 7px;
+  overflow: hidden auto;
+  border-radius: 32px 32px 6px 32px;
+  transform: translateY(-50%);
+  transition: width 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  scrollbar-width: none;
 }
 
-nav.main .nav-search input::placeholder {
-  color: var(--font-3);
+.rail ul {
+  display: grid;
+  gap: 4px;
 }
 
-nav.main .nav-search input::-webkit-search-cancel-button {
-  -webkit-appearance: none;
+.rail ul + ul {
+  padding-top: 10px;
+  border-top: 1px solid var(--glass-line);
 }
 
-nav.main .nav-search input:hover {
-  border-color: var(--color-4);
-}
-
-nav.main .nav-search input:focus {
-  outline: none;
-  border-color: var(--font-2);
-  background-color: var(--color-1);
-}
-
-nav.main .nav-search .clear {
-  position: absolute;
-  right: 4px;
+.rail a {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--font-3);
-  cursor: pointer;
+  gap: 12px;
+  border-radius: 24px 24px 4px 24px;
+  color: var(--font-2);
+  font-weight: 600;
+  white-space: nowrap;
+  transition: color var(--fast);
 }
 
-nav.main .nav-search .clear:hover {
-  background-color: var(--color-3);
-  color: var(--font-1);
+.rail .mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  overflow: hidden;
+  border-radius: var(--r-drop);
+  font-size: 1.125rem;
+  transition:
+    background-color var(--fast),
+    color var(--fast),
+    transform var(--fast);
 }
 
-/* profile */
-nav.main .avatar-button {
-  display: flex;
-  padding: 3px;
-  margin-left: 4px;
-  border: none;
-  border-radius: 100%;
-  background: transparent;
-  cursor: pointer;
-  transition: background-color var(--transition);
-}
-
-nav.main .avatar-button:hover {
-  background-color: var(--color-3);
-}
-
-nav.main .avatar-button img {
+.rail .mark img {
   width: 34px;
   height: 34px;
-  border-radius: 100%;
+  border-radius: var(--r-drop);
   object-fit: cover;
 }
 
-nav.main .nav-link:active,
-nav.main .icon-button:active,
-nav.main .login-button:active,
-nav.main .avatar-button:active {
-  transform: scale(0.96);
+/* the page on screen: the drop, filled */
+.rail [aria-current] {
+  color: var(--font-1);
 }
 
-nav.main a:focus-visible,
-nav.main button:focus-visible {
-  outline: 2px solid var(--font-1);
-  outline-offset: 2px;
+.rail [aria-current] .mark {
+  background: var(--font-1);
+  color: var(--color-0);
 }
 
-/* narrow windows: sections keep their icons, labels hide */
-@media (max-width: 1000px) {
-  nav.main {
-    padding: 0 20px;
-  }
+.rail a:active .mark {
+  transform: scale(0.94);
+}
 
-  nav.main .nav-link span,
-  nav.main .login-button span {
+/* it opens to show the names: with the pointer over it, or moving by keyboard */
+.rail .name {
+  opacity: 0;
+  transition: opacity var(--fast);
+}
+
+.rail:has(:focus-visible) {
+  width: 188px;
+}
+
+.rail:has(:focus-visible) .name {
+  opacity: 1;
+}
+
+/* a phone on its side */
+@media (height < 500px) {
+  .brand {
     display: none;
   }
 
-  nav.main .nav-search input {
-    width: 200px;
+  .rail {
+    gap: 4px;
+    max-height: calc(100vh - 12px);
+  }
+
+  .rail ul {
+    gap: 0;
+  }
+
+  .rail ul + ul {
+    padding-top: 4px;
+  }
+
+  .rail .mark {
+    height: 46px;
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  nav.main * {
-    transition: none !important;
+/* a phone: near the thumb, with the names always there */
+@media (width < 600px) {
+  .brand {
+    display: none;
+  }
+
+  /* what passes under the menu does not show again below it */
+  .stage::after {
+    content: '';
+    position: absolute;
+    z-index: 30;
+    inset: auto 0 0;
+    height: calc(var(--bar) + 20px);
+    background: linear-gradient(to top, var(--color-1) 40%, transparent);
+    pointer-events: none;
+  }
+
+  .rail,
+  .rail:has(:focus-visible) {
+    inset: auto 10px calc(10px + var(--safe-bottom));
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: 0;
+    width: auto;
+    padding: 7px 5px;
+    border-radius: 26px 26px 6px 26px;
+    transform: none;
+  }
+
+  .rail ul {
+    display: contents;
+  }
+
+  /* it is in the top bar: five fit here with their names */
+  .rail li:has([href='/settings']) {
+    display: none;
+  }
+
+  .rail a {
+    flex-direction: column;
+    gap: 3px;
+    border-radius: 16px 16px 4px 16px;
+    font-size: 0.75rem;
+    line-height: 1.2;
+  }
+
+  .rail .mark {
+    width: 52px;
+    height: 30px;
+    border-radius: 15px 15px 4px 15px;
+    font-size: 1.0625rem;
+  }
+
+  .rail .mark img {
+    width: 26px;
+    height: 26px;
+  }
+
+  .rail .name {
+    opacity: 1;
   }
 }
 
-/* akuse accounts have no picture: the username's first letter */
-nav.main .avatar-initial {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border-radius: 100%;
-  background-color: var(--color-important);
-  color: var(--color-1);
-  font-weight: 700;
-  text-transform: uppercase;
+/* the keyboard of the phone is open */
+@media (width < 600px) and (height < 500px) {
+  .app:has(input:focus) .rail,
+  .app:has(input:focus) .stage::after {
+    display: none;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .rail:hover {
+    width: 188px;
+  }
+
+  .rail:hover .name {
+    opacity: 1;
+  }
+
+  .rail a:hover {
+    color: var(--font-1);
+  }
+
+  .rail a:not([aria-current]):hover .mark {
+    background: var(--over);
+  }
 }

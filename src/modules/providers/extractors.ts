@@ -1,3 +1,5 @@
+import type { IVideo } from '@consumet/extensions';
+import { invoke } from '@tauri-apps/api/core';
 import axios from 'axios';
 
 /**
@@ -43,10 +45,11 @@ export const decodeVoe = (encoded: string): any => {
   return JSON.parse(new TextDecoder().decode(bytes));
 };
 
+/** original name of the file: the title of its page */
+const titleOf = (html: string) => html.match(/<title>([^<]*)/)?.[1] ?? '';
+
 /** Voe: the embed redirects to a mirror domain whose page has the sources */
-export const extractVoe = async (
-  embedUrl: string,
-): Promise<{ url: string; isM3U8: boolean } | null> => {
+export const extractVoe = async (embedUrl: string): Promise<IVideo | null> => {
   try {
     const get = async (url: string) =>
       String((await axios.get(url, { timeout: 15000, responseType: 'text' })).data);
@@ -59,9 +62,11 @@ export const extractVoe = async (
     );
     if (!payload) return null;
     const data = decodeVoe(JSON.parse(payload[1])[0]);
+    const title = titleOf(html);
     // the direct .mp4 allows seeking through the proxy; HLS as backup
-    if (data.direct_access_url) return { url: data.direct_access_url, isM3U8: false };
-    if (data.source) return { url: data.source, isM3U8: true };
+    if (data.direct_access_url)
+      return { url: data.direct_access_url, isM3U8: false, title };
+    if (data.source) return { url: data.source, isM3U8: true, title };
     return null;
   } catch (error) {
     console.log('Voe extraction failed', error);
@@ -82,6 +87,12 @@ export const extractPixeldrain = async (url: string): Promise<string | null> => 
     .then(() => true, () => false);
   return exists ? file : null;
 };
+
+/** Mega: the file comes encrypted, see src-tauri/src/net/mega.rs */
+export const extractMega = async (link: string): Promise<IVideo> => ({
+  ...(await invoke<{ url: string; title: string }>('mega_file', { link })),
+  isM3U8: false,
+});
 
 /** Dean Edwards' "packer": eval(function(p,a,c,k,e,d){...}('...',a,c,'...'.split('|'))) */
 export const unpackJs = (html: string): string | null => {
@@ -138,11 +149,12 @@ export const extractPlayerPage = async (
  * Doodstream (dood.*, d0o0d.com, ds2play.com, playmogo.com... it changes
  * domains often): the embed page has a /pass_md5/<...>/<token> path that
  * returns the base of the video url; the final url is that base, 10
- * random characters and the token. Returns a direct mp4 url, or null.
+ * random characters and the token. The file is only served with the
+ * current domain as Referer.
  */
 export const extractDoodstream = async (
   embedUrl: string,
-): Promise<string | null> => {
+): Promise<IVideo | null> => {
   const response = await axios.get(embedUrl, {
     timeout: 20000,
     responseType: 'text',
@@ -170,11 +182,16 @@ export const extractDoodstream = async (
     { length: 10 },
     () => chars[Math.floor(Math.random() * chars.length)],
   ).join('');
-  return `${String(base).trim()}${random}?token=${token}&expiry=${Date.now()}`;
+  return {
+    url: `${String(base).trim()}${random}?token=${token}&expiry=${Date.now()}`,
+    isM3U8: false,
+    title: titleOf(String(response.data)),
+    headers: { Referer: `${origin}/` },
+  };
 };
 
 /** embed url of a Doodstream mirror */
 export const isDoodstream = (url: string) =>
-  /\/\/(?:[a-z0-9-]+\.)*(?:d[o0]+d[a-z0-9]*|dood[a-z]*|ds2play|ds2video|playmogo|doply|vidply|dooood)\.[a-z]+\//i.test(
+  /\/\/(?:[a-z0-9-]+\.)*(?:d[o0]+d[a-z0-9]*|dood[a-z]*|ds2play|ds2video|playmogo|my3cloud|doply|vidply|dooood)\.[a-z]+\//i.test(
     url,
   );

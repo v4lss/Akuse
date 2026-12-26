@@ -1,0 +1,112 @@
+.body-container.profile {
+  --clear: 4vh;
+  --covered: max(44vh, 400px);
+}
+
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 148px;
+  height: 148px;
+  border-radius: var(--r-drop);
+  background: var(--color-3);
+  color: var(--font-2);
+  font-size: 3rem;
+  object-fit: cover;
+}
+
+.profile .tally {
+  font: 700 1.625rem/1.1 var(--condensed);
+}
+
+/* favourites take five columns of the grid of covers; the genres, the rest */
+.covers.sides {
+  row-gap: 0;
+}
+
+.sides > .section:first-child {
+  grid-column: span 5;
+}
+
+.sides > .section:nth-child(2) {
+  grid-column: 6 / -1;
+}
+
+:root[data-covers='large'] .sides > .section:nth-child(2) {
+  grid-column: 1 / -1;
+}
+
+.favourites {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
+@media (width < 600px) {
+  .profile .page-head {
+    flex-direction: column;
+    align-items: start;
+  }
+
+  .avatar {
+    width: 104px;
+    height: 104px;
+  }
+
+  /* the five in one line: only their covers, the name is read aloud */
+  .favourites :is(.title, .info, .tag) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+
+.favourites .blank {
+  font-size: 1.75rem;
+}
+
+.genres {
+  display: grid;
+  gap: 14px;
+}
+
+.genres li {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  font-weight: 600;
+}
+
+.genres .time {
+  color: var(--font-2);
+  font-weight: 400;
+}
+
+.genres li::after {
+  content: '';
+  grid-column: 1 / -1;
+  height: 6px;
+  border-radius: 3px 3px 1px 3px;
+  background: linear-gradient(
+    to right,
+    var(--color-important) calc(var(--part) * 100%),
+    rgb(255 255 255 / 0.14) 0
+  );
+}
+
+/* no room for both: one under the other */
+@container page (width < 1240px) {
+  .covers.sides {
+    display: block;
+  }
+
+  .genres {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    column-gap: 32px;
+  }
+}

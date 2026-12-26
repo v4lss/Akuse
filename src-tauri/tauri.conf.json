@@ -21,7 +21,7 @@
         "media-src": "'self' data: blob: https: http:",
         "connect-src": "'self' ipc: http://ipc.localhost http://akstore.localhost http://127.0.0.1:* https://translate.googleapis.com https://rhyouglfkvjefllrcrng.supabase.co",
         "worker-src": "'self' blob:",
-        "frame-src": "'none'",
+        "frame-src": "https://www.youtube-nocookie.com",
         "object-src": "'none'",
         "base-uri": "'self'",
         "form-action": "'none'"

@@ -1,0 +1,144 @@
+.week {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+}
+
+.week > span {
+  min-width: 15rem;
+  font: 700 1.25rem/1 var(--condensed);
+  text-align: center;
+}
+
+.week .button {
+  margin-left: 10px;
+}
+
+.only-mine {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  color: var(--font-2);
+  font-weight: 600;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 32px;
+}
+
+.days button {
+  display: grid;
+  grid-template: 'number weekday' 'number count' / auto 1fr;
+  align-items: center;
+  gap: 0 12px;
+  padding: 12px 16px;
+  border-radius: 20px 20px 5px 20px;
+  background: var(--fill);
+  color: var(--font-2);
+  transition:
+    background-color var(--fast),
+    color var(--fast),
+    transform var(--fast);
+}
+
+.days button:active {
+  transform: scale(0.98);
+}
+
+.days button[aria-pressed='true'] {
+  background: var(--font-1);
+  color: var(--color-0);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .days button:not([aria-pressed='true']):hover {
+    background: var(--fill-hover);
+  }
+}
+
+.days .number {
+  grid-area: number;
+  font: 900 2.25rem/1 var(--condensed);
+}
+
+.days .weekday {
+  grid-area: weekday;
+  overflow: hidden;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.days .weekday::first-letter {
+  text-transform: uppercase;
+}
+
+.days .count {
+  grid-area: count;
+  min-height: 1.5em;
+  overflow: hidden;
+  font-size: 0.875rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.days .short {
+  display: none;
+}
+
+/* the whole week in one line: narrower days, with their short names */
+@container page (width < 1180px) {
+  .days button {
+    grid-template: 'weekday' 'number' 'count' / minmax(0, 1fr);
+    justify-items: center;
+    padding: 10px 4px;
+  }
+
+  .days .number {
+    font-size: 1.75rem;
+  }
+
+  .days .long {
+    display: none;
+  }
+
+  .days .short {
+    display: block;
+    font-size: 0.875rem;
+  }
+}
+
+@container page (width < 680px) {
+  .days {
+    gap: 6px;
+  }
+
+  .days button {
+    border-radius: 16px 16px 4px 16px;
+  }
+
+  .days .count {
+    display: none;
+  }
+}
+
+@media (width < 600px) {
+  .week {
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+  }
+
+  .week > span {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .only-mine {
+    flex: 1;
+    justify-content: space-between;
+  }
+}

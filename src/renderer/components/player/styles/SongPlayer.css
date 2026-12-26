@@ -1,0 +1,50 @@
+/* nothing of ours goes over YouTube's player */
+.song-player {
+  position: fixed;
+  z-index: 900;
+  inset: 0;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: #000;
+}
+
+.song-player header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  /* up to the window's buttons */
+  max-width: calc(100% - 170px);
+  padding: 14px 24px;
+}
+
+.song-player h1 {
+  overflow: hidden;
+  font-size: 1.5rem;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.song-player iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+/* a phone on its side is wider than the video: the button fits beside it */
+@media (height < 500px) {
+  .song-player {
+    grid-template: minmax(0, 1fr) / auto minmax(0, 1fr);
+  }
+
+  .song-player header {
+    align-items: start;
+    max-width: none;
+    padding: 14px;
+  }
+
+  .song-player h1 {
+    display: none;
+  }
+}

@@ -1,170 +1,125 @@
 import './styles/AnimeEntry.css';
 
-import { faCalendar, faCircleDot } from '@fortawesome/free-regular-svg-icons';
-import { faTv } from '@fortawesome/free-solid-svg-icons';
+import { faBookmark, faPlay } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useEffect, useRef, useState } from 'react';
-import Skeleton from 'react-loading-skeleton';
+import { useContext } from 'react';
 
+import { getAnimeHistory } from '../../modules/history';
+import { t } from '../../modules/i18n';
+import { checkAdultDub } from '../../modules/latinoAvailability';
 import {
   getAvailableEpisodes,
   getParsedFormat,
-  getParsedSeasonYear,
   getTitle,
+  isSingle,
 } from '../../modules/utils';
+import { nextEpisode } from '../../modules/watching';
 import { ListAnimeData } from '../../types/anilistAPITypes';
-import AnimeModal from './modals/AnimeModal';
-import {
-  isLatino,
-  onLatinoCatalogChange,
-} from '../../modules/latinoCatalog';
+import { Media } from '../../types/anilistGraphQLTypes';
+import useMarks from '../hooks/useMarks';
+import { OpenAnimeContext } from '../openAnime';
+import Strip from './Strip';
 
-const StatusDot: React.FC<{
-  listAnimeData?: ListAnimeData | undefined;
-}> = ({ listAnimeData }) => {
-  return (
-    <>
-      {(listAnimeData?.media.mediaListEntry?.status == 'CURRENT' ||
-        listAnimeData?.media.mediaListEntry?.status == 'REPEATING') &&
-      listAnimeData.media.mediaListEntry.progress !==
-        getAvailableEpisodes(listAnimeData.media) ? (
-        <span className="up-to-date">
-          <FontAwesomeIcon
-            className="i"
-            icon={faCircleDot}
-            style={{ marginRight: 5 }}
-          />
-        </span>
-      ) : (
-        listAnimeData?.media.status === 'RELEASING' && (
-          <span className="releasing">
-            <FontAwesomeIcon
-              className="i"
-              icon={faCircleDot}
-              style={{ marginRight: 5 }}
-            />
-          </span>
-        )
-      )}
-      {listAnimeData?.media.status === 'NOT_YET_RELEASED' && (
-        <span className="not-yet-released">
-          <FontAwesomeIcon
-            className="i"
-            icon={faCircleDot}
-            style={{ marginRight: 5 }}
-          />
-        </span>
-      )}
-    </>
-  );
+/** what an anime is, in one line: "2024 · 12 episodios", "Película · 2019" */
+export const cardInfo = (media: Media) => {
+  const episodes = getAvailableEpisodes(media);
+  return [
+    isSingle(media) && getParsedFormat(media.format),
+    media.seasonYear ?? media.startDate?.year,
+    media.status === 'NOT_YET_RELEASED'
+      ? t('Unreleased')
+      : !isSingle(media) &&
+        episodes &&
+        t(episodes === 1 ? '1 episode' : '{n} episodes', { n: episodes }),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 };
 
 const AnimeEntry: React.FC<{
+  /** without it the card is still on its way */
   listAnimeData?: ListAnimeData;
-  onClick?: () => any;
-}> = ({ listAnimeData, onClick }) => {
-  // wether the modal is shown or not
-  const [showModal, setShowModal] = useState<boolean>(false);
-  // wether the modal has been opened at least once (used to fetch episodes info only once when opening it)
-  const [hasModalBeenShowed, setHasModalBeenShowed] = useState<boolean>(false);
-  const [imageLoaded, setImageLoaded] = useState(false);
-  const modalRef = useRef(null);
+  /** the line under the title */
+  info?: string;
+}> = ({ listAnimeData, info }) => {
+  const openAnime = useContext(OpenAnimeContext);
+  const media = listAnimeData?.media;
+  const marks = useMarks(media);
 
-  // "Latino" tag: refresh when the list of Latin Spanish animes changes
-  const [latino, setLatino] = useState<boolean>(
-    isLatino(listAnimeData?.media),
-  );
-  useEffect(() => {
-    const update = () => setLatino(isLatino(listAnimeData?.media));
-    update();
-    return onLatinoCatalogChange(update);
-  }, [listAnimeData?.media?.id]);
+  if (!media)
+    return (
+      <div className="card" aria-hidden="true">
+        <span className="picture loading-block" />
+        <span className="loading-block line" />
+        <span className="loading-block line short" />
+      </div>
+    );
+
+  const title = getTitle(media);
+  const play = () => {
+    const next = nextEpisode(
+      media,
+      getAnimeHistory(media.id!)?.history,
+      marks.watched,
+    );
+    // the next one is not out yet: its page says when
+    openAnime(
+      listAnimeData,
+      next?.aired === false ? undefined : (next?.episode ?? 1),
+    );
+  };
 
   return (
-    <>
-      {listAnimeData && hasModalBeenShowed && (
-        <AnimeModal
-          ref={modalRef}
-          listAnimeData={listAnimeData}
-          show={showModal}
-          onClose={() => setShowModal(false)}
-        />
-      )}
-      <div
-        className={`anime-entry show ${listAnimeData ? '' : 'skeleton'}`}
-        onClick={() => {
-          setShowModal(true);
-          onClick && onClick();
-          if (!hasModalBeenShowed) setHasModalBeenShowed(true);
-        }}
+    <div className="card">
+      <button
+        type="button"
+        className="open"
+        onClick={() => openAnime(listAnimeData)}
       >
-        {listAnimeData && listAnimeData.media ? (
-          <div
-            className="anime-cover"
-            style={{
-              backgroundColor: !imageLoaded
-                ? listAnimeData.media.coverImage?.color
-                : 'transparent',
-            }}
+        <span className="picture">
+          <img
+            src={media.coverImage?.large}
+            alt=""
+            width={230}
+            height={322}
+            loading="lazy"
+            // lazy: it loads when the card is about to be seen
+            onLoad={() => checkAdultDub(media)}
+          />
+          {marks.latino && <span className="tag">Latino</span>}
+          {marks.saved && (
+            <span className="tag saved">
+              <FontAwesomeIcon icon={faBookmark} aria-hidden="true" />
+              <span className="hidden-text">{t('In your list')}</span>
+            </span>
+          )}
+          <Strip
+            watched={marks.watched}
+            total={media.episodes ?? getAvailableEpisodes(media)}
+          />
+        </span>
+        <span className="title">{title}</span>
+        <span className="info">
+          {/* on a narrow card a number stays with its words: "Episodio 12" */}
+          {(info ?? cardInfo(media)).replace(
+            /(?<=\d) (?!·)|(?<!·) (?=\d)/g,
+            '\u00a0',
+          )}
+        </span>
+      </button>
+      {media.status !== 'NOT_YET_RELEASED' && (
+        <span className="corner">
+          <button
+            type="button"
+            className="play"
+            aria-label={`${t('Watch')}: ${title}`}
+            onClick={play}
           >
-            <img
-              src={listAnimeData.media.coverImage?.large}
-              alt="anime cover"
-              onLoad={() => {
-                setImageLoaded(true);
-              }}
-            />
-            {latino && <span className="latino-tag">Latino</span>}
-          </div>
-        ) : (
-          <Skeleton className="anime-cover" />
-        )}
-
-        <div className="anime-content">
-          <div className="anime-title">
-            {listAnimeData && listAnimeData.media ? (
-              <>
-                <StatusDot listAnimeData={listAnimeData} />
-                {getTitle(listAnimeData.media)}
-              </>
-            ) : (
-              <Skeleton count={2} />
-            )}
-          </div>
-
-          <div className="anime-info">
-            <div className="season-year">
-              {listAnimeData && listAnimeData.media && (
-                <FontAwesomeIcon
-                  className="i"
-                  icon={faCalendar}
-                  style={{ marginRight: 5 }}
-                />
-              )}
-              {listAnimeData && listAnimeData.media ? (
-                getParsedSeasonYear(listAnimeData?.media)
-              ) : (
-                <Skeleton />
-              )}
-            </div>
-            <div className="episodes">
-              {listAnimeData && listAnimeData.media ? (
-                getParsedFormat(listAnimeData?.media.format)
-              ) : (
-                <Skeleton />
-              )}
-              {listAnimeData && listAnimeData.media && (
-                <FontAwesomeIcon
-                  className="i"
-                  icon={faTv}
-                  style={{ marginLeft: 5 }}
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-    </>
+            <FontAwesomeIcon icon={faPlay} aria-hidden="true" />
+          </button>
+        </span>
+      )}
+    </div>
   );
 };
 

@@ -139,9 +139,13 @@ class HenaoJaraAPI {
         },
       );
 
-      const servers = [...String(options).matchAll(/encrypt="([0-9a-f]+)"/g)]
-        .map((match) => hexToText(match[1]))
-        .filter(Boolean);
+      // old entries have the name of the server there, and its address in the title
+      const servers = [
+        ...String(options).matchAll(/encrypt="([0-9a-f]+)" title="\S+ ([^"]*)"/g),
+      ].map(([, encrypted, title]) => {
+        const url = hexToText(encrypted);
+        return url.startsWith('http') ? url : title;
+      });
 
       const source = await pickServer(servers, quick);
       if (source) return source;

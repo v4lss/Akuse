@@ -1,0 +1,7 @@
+{
+  "default": "../icon.png",
+  "android_bg": "background.svg",
+  "android_fg": "letter.svg",
+  "android_monochrome": "letter.svg",
+  "android_fg_scale": 56
+}

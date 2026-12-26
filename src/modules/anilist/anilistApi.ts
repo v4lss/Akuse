@@ -17,9 +17,9 @@ import {
   listRows,
   loadList,
   saveEntry,
-  viewerInfo,
 } from '../akuseAccount';
 import { getOwnAnimes, isOwnAnime } from '../ownCatalog';
+import { isChinese } from '../utils';
 
 const STORE: any = new Store();
 const PAGES: number = 20;
@@ -74,6 +74,7 @@ const RECOMMEND_DATA: string = `
               popularity
               favourites
               isAdult
+              countryOfOrigin
               nextAiringEpisode {
                   id
                   timeUntilAiring
@@ -136,6 +137,7 @@ const MEDIA_DATA: string = `
         popularity
         favourites
         isAdult
+        countryOfOrigin
         nextAiringEpisode {
             id
             timeUntilAiring
@@ -247,6 +249,12 @@ export const LIGHT_MEDIA_DATA = MEDIA_DATA.slice(
   MEDIA_DATA.indexOf('relations {'),
 );
 
+/**
+ * For the lists to browse. AniList can only be asked for one country, and in
+ * some lists almost everything is Chinese: taken out later, little is left.
+ */
+export const JAPANESE = 'countryOfOrigin: "JP"';
+
 const filterAdultMedia = (media?: Media) =>
   media && !media.isAdult;
 
@@ -291,13 +299,12 @@ const anilistRequest = async (headers: any, options: any) => {
   return withListEntries(await cachedRequest(publicHeaders, options));
 };
 
-/** list entries of an akuse account, with AniList's media data */
-const akuseListEntries = async (statuses: MediaListStatus[]) => {
-  const rows = await listRows(statuses);
+/** the anime with these ids, by id: enough of each for its card */
+export const getAnimesByIds = async (ids: number[]) => {
   const media = new Map<number, Media>();
-  const ids = rows.map((row) => row.media_id);
-  const anilistIds = ids.filter((id) => !isOwnAnime(id));
-  // the rest of the list still shows if our own animes can't be read
+  // sorted: the same animes in another order are the same request, already cached
+  const anilistIds = ids.filter((id) => !isOwnAnime(id)).sort((a, b) => a - b);
+  // the rest still shows if our own animes can't be read
   const own = getOwnAnimes(ids.filter(isOwnAnime)).catch((error) => {
     console.log(error);
     return [];
@@ -307,7 +314,7 @@ const akuseListEntries = async (statuses: MediaListStatus[]) => {
           query($ids: [Int]) {
               Page(page: 1, perPage: 50) {
                   media(id_in: $ids, type: ANIME) {
-                      ${MEDIA_DATA}
+                      ${LIGHT_MEDIA_DATA}
                   }
               }
           }
@@ -319,80 +326,22 @@ const akuseListEntries = async (statuses: MediaListStatus[]) => {
     respData.data.Page.media.forEach((item: Media) => media.set(item.id!, item));
   }
   (await own).forEach((item) => media.set(item.id!, item));
+  return media;
+};
+
+/** list entries of an akuse account, with AniList's media data */
+const akuseListEntries = async (statuses: MediaListStatus[]) => {
+  const rows = await listRows(statuses);
+  const media = await getAnimesByIds(rows.map((row) => row.media_id));
   return rows
     .filter((row) => media.has(row.media_id))
     .map((row) => ({
       id: row.media_id,
       mediaId: row.media_id,
       progress: row.progress,
+      updatedAt: Date.parse(row.updated_at),
       media: media.get(row.media_id)!,
     }));
-};
-
-export const getViewerId = async (): Promise<number> => {
-  if (isAkuseAccount()) {
-    await loadList();
-    return 1;
-  }
-
-  var query = `
-          query {
-              Viewer {
-                  id
-              }
-          }
-      `;
-
-  var headers = {
-    Authorization: 'Bearer ' + STORE.get('access_token'),
-    'Content-Type': 'application/json',
-    Accept: 'application/json',
-  };
-
-  const options = getOptions(query);
-  const respData = await anilistRequest(headers, options);
-
-  return respData.data.Viewer.id;
-};
-
-/**
- * Gets the viewer (user) info
- *
- * @param {*} viewerId
- * @returns object with viewer info
- */
-export const getViewerInfo = async (viewerId: number | null) => {
-  if (isAkuseAccount()) return viewerInfo();
-
-  var query = `
-          query($userId : Int) {
-              User(id: $userId, sort: ID) {
-                  id
-                  name
-                  avatar {
-                      medium
-                  }
-                  options {
-                    displayAdultContent
-                  }
-              }
-          }
-      `;
-
-  var headers = {
-    Authorization: 'Bearer ' + STORE.get('access_token'),
-    'Content-Type': 'application/json',
-    Accept: 'application/json',
-  };
-
-  var variables = {
-    userId: viewerId,
-  };
-
-  const options = getOptions(query, variables);
-  const respData = await anilistRequest(headers, options);
-
-  return respData.data.User;
 };
 
 /**
@@ -448,57 +397,6 @@ export const getViewerLists = async (
   : (respData.data.MediaListCollection.lists as Array<any>);
 
   return lists.map(value => value.entries).flat();
-};
-
-/**
- * Gets a viewer list (current, completed...)
- *
- * @param {*} viewerId
- * @param {*} status
- * @returns object with anime entries
- */
-export const getViewerList = async (
-  viewerId: number,
-  status: MediaListStatus,
-): Promise<CurrentListAnime> => {
-  if (isAkuseAccount()) return akuseListEntries([status]) as any;
-
-  var query = `
-          query($userId : Int) {
-              MediaListCollection(userId : $userId, type: ANIME, status : ${status}, sort: UPDATED_TIME_DESC) {
-                  lists {
-                      isCustomList
-                      name
-                      entries {
-                          id
-                          mediaId
-                          progress
-                          media {
-                              ${MEDIA_DATA}
-                          }
-                      }
-                  }
-              }
-          }
-      `;
-
-  var headers = {
-    Authorization: 'Bearer ' + STORE.get('access_token'),
-    'Content-Type': 'application/json',
-    Accept: 'application/json',
-  };
-
-  var variables = {
-    userId: viewerId,
-  };
-
-  const options = getOptions(query, variables);
-
-  const respData = await anilistRequest(headers, options);
-
-  return respData.data.MediaListCollection.lists.length === 0
-    ? []
-    : respData.data.MediaListCollection.lists[0].entries;
 };
 
 // NOT WORKING
@@ -763,8 +661,8 @@ export const getTrendingAnime = async (
                   currentPage
                   hasNextPage
               }
-              media(sort: TRENDING_DESC, type: ANIME) {
-                  ${MEDIA_DATA}
+              media(sort: TRENDING_DESC, type: ANIME, ${JAPANESE}) {
+                  ${LIGHT_MEDIA_DATA}
               }
           }
       }
@@ -806,48 +704,8 @@ export const getMostPopularAnime = async (
                   currentPage
                   hasNextPage
               }
-              media(sort: POPULARITY_DESC, type: ANIME) {
-                  ${MEDIA_DATA}
-              }
-          }
-      }
-      `;
-
-  if (viewerId) {
-    var headers: any = {
-      Authorization: 'Bearer ' + STORE.get('access_token'),
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    };
-  } else {
-    var headers: any = {
-      'Content-Type': 'application/json',
-      Accept: 'application/json',
-    };
-  }
-
-  const options = getOptions(query);
-  const respData = await anilistRequest(headers, options);
-
-  return respData.data.Page;
-};
-
-/**
- * Gets the next anime releases
- *
- * @returns object with next anime releases
- */
-export const getNextReleases = async (viewerId: number | null) => {
-  var query = `
-      {
-          Page(page: 1, perPage: ${PAGES}) {
-              pageInfo {
-                  total
-                  currentPage
-                  hasNextPage
-              }
-              media(status: NOT_YET_RELEASED, sort: POPULARITY_DESC, type: ANIME) {
-                  ${MEDIA_DATA}
+              media(sort: POPULARITY_DESC, type: ANIME, ${JAPANESE}) {
+                  ${LIGHT_MEDIA_DATA}
               }
           }
       }
@@ -892,7 +750,7 @@ export const searchFilteredAnime = async (
                   hasNextPage
               }
               media(${args}) {
-                  ${MEDIA_DATA}
+                  ${LIGHT_MEDIA_DATA}
               }
           }
       }
@@ -914,7 +772,12 @@ export const searchFilteredAnime = async (
   const options = getOptions(query);
   const respData = await anilistRequest(headers, options);
 
-  return respData.data.Page;
+  const found = respData.data.Page as AnimeData;
+  // the answer is cached: copy it instead of changing it
+  return {
+    ...found,
+    media: found.media?.filter((media) => !isChinese(media)),
+  };
 };
 
 /**
@@ -1106,45 +969,4 @@ export const deleteAnimeFromList = async (id: any): Promise<boolean> => {
     console.log(error);
     return false;
   }
-};
-
-/**
- * Updates the progress of an anime on list
- *
- * @param {*} mediaId
- * @param {*} progress
- */
-export const updateAnimeProgress = async (
-  mediaId: number,
-  progress: number,
-) => {
-  if (isAkuseAccount()) {
-    await saveEntry(mediaId, { progress });
-    return;
-  }
-
-  var query = `
-          mutation($mediaId: Int, $progress: Int) {
-              SaveMediaListEntry(mediaId: $mediaId, progress: $progress) {
-                  id
-                  progress
-              }
-          }
-      `;
-
-  var headers = {
-    Authorization: 'Bearer ' + STORE.get('access_token'),
-    'Content-Type': 'application/json',
-    Accept: 'application/json',
-  };
-
-  var variables = {
-    mediaId: mediaId,
-    progress: progress,
-  };
-
-  const options = getOptions(query, variables);
-  await anilistRequest(headers, options);
-
-  console.log(`Progress updated (${progress}) for anime ${mediaId}`);
 };

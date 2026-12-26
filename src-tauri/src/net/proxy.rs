@@ -2,6 +2,7 @@
 //! subtitles through http://127.0.0.1:<port>/<token>?url=..&referer=..
 //! It adds the Referer the host expects, keeps Range (seeking) and answers
 //! with CORS headers, streaming the bytes without holding them in memory.
+use crate::net::mega;
 use crate::net::rules::{self, Rule};
 use std::hash::{BuildHasher, Hasher};
 use tiny_http::{Header, Method, Request, Response, Server, StatusCode};
@@ -101,5 +102,12 @@ fn handle(client: &reqwest::blocking::Client, path: &str, request: Request) {
             out_headers.push(header(name, value));
         }
     }
-    let _ = request.respond(Response::new(StatusCode(status), out_headers, response, length, None));
+    // "bytes 100-199/5000": where this part of the file starts
+    let start = response
+        .headers()
+        .get("Content-Range")
+        .and_then(|v| v.to_str().ok()?.strip_prefix("bytes ")?.split('-').next()?.parse().ok())
+        .unwrap_or(0);
+    let body = mega::decrypt(&target, start, response);
+    let _ = request.respond(Response::new(StatusCode(status), out_headers, body, length, None));
 }

@@ -1,14 +1,10 @@
 // first: routes axios/fetch through Rust before any module uses them
 import '../tauri/http';
 import { createRoot } from 'react-dom/client';
+import { getLanguage } from '../modules/i18n';
 import App from './App';
 
-const container = document.getElementById('root') as HTMLElement;
-const root = createRoot(container);
-root.render(<App />);
+// a screen reader reads with the voice of this language
+document.documentElement.lang = getLanguage();
 
-// calling IPC exposed from preload script
-// window.electron.ipcRenderer.once('ipc-example', (arg: any) => {
-//   console.log(arg);
-// });
-// window.electron.ipcRenderer.sendMessage('ipc-example', ['ping']);
+createRoot(document.getElementById('root')!).render(<App />);

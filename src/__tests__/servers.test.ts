@@ -1,11 +1,20 @@
+jest.mock('@tauri-apps/api/core', () => ({ invoke: jest.fn() }));
 jest.mock('../tauri/http', () => ({
   browserFetch: jest.fn(),
   proxify: (url: string) => url,
   refererOf: () => undefined,
 }));
 
+import { invoke } from '@tauri-apps/api/core';
 import { browserFetch } from '../tauri/http';
-import { GOOD, firstSegment, mp4Quality, pickServer, qualityOf } from '../modules/providers/servers';
+import {
+  GOOD,
+  firstSegment,
+  mp4Quality,
+  pickServer,
+  qualityOf,
+  resolve,
+} from '../modules/providers/servers';
 
 const video = (name: string) => ({ url: `https://${name}/v.mp4`, isM3U8: false });
 const margins =
@@ -39,11 +48,20 @@ test('none is good: takes the best and keeps the rest in order', async () => {
 });
 
 test('skips servers it cannot open, and tests nothing when quick', async () => {
-  expect(await pickServer(['https://mega.nz/file/x'])).toBeNull();
+  expect(await pickServer(['https://unknown.com/embed/x'])).toBeNull();
   const test = jest.fn();
   const source = await pickServer([video('a')], true, test);
   expect(source!.sources[0].url).toContain('//a/');
   expect(test).not.toHaveBeenCalled();
+});
+
+test('opens Mega links, and skips the deleted ones', async () => {
+  const file = { url: 'https://gfs1.userstorage.mega.co.nz/dl/x#key', title: 'Serie - 01.mp4' };
+  (invoke as jest.Mock).mockResolvedValueOnce(file).mockRejectedValueOnce('Mega: -9');
+  const link = 'https://mega.nz/embed/x#key';
+  expect(await resolve(link)).toEqual({ ...file, isM3U8: false, quality: 'default' });
+  expect(invoke).toHaveBeenCalledWith('mega_file', { link });
+  expect(await resolve(link)).toBeNull();
 });
 
 test('finds the first segment of the best quality', async () => {

@@ -9,6 +9,8 @@ edition = "2021"
 
 [lib]
 name = "akuse_lib"
+# Android also needs "cdylib", which the GNU linker on Windows cannot build:
+# .github/workflows/android.yml adds it
 crate-type = ["rlib"]
 
 [build-dependencies]
@@ -17,14 +19,19 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2.13", features = [] }
 tauri-plugin-opener = "2"
-tauri-plugin-single-instance = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-discord-rich-presence = "1"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "gzip", "brotli", "deflate", "cookies"] }
 tiny_http = "0.12"
+aes = "0.8"
+ctr = "0.9"
+base64 = "0.22"
 scraper = "0.22"
 regex = "1"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+discord-rich-presence = "1"
+tauri-plugin-single-instance = "2"
 
 [profile.release]
 codegen-units = 1

@@ -1,0 +1,90 @@
+.topbar {
+  position: absolute;
+  z-index: 30;
+  inset: var(--safe-top) 0 auto var(--left);
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: var(--topbar);
+  /* over the scene only its controls take clicks */
+  pointer-events: none;
+}
+
+.topbar > * {
+  pointer-events: auto;
+}
+
+/* shade for what floats at the top; it closes as the page passes under it */
+.topbar::before {
+  content: '';
+  position: fixed;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: calc(var(--safe-top) + var(--topbar) + 40px);
+  background: linear-gradient(to bottom, rgb(11 11 13 / 0.95) 40%, transparent);
+  pointer-events: none;
+  opacity: 0.55;
+  animation: shade linear both;
+  animation-timeline: --page;
+  animation-range: 0 160px;
+}
+
+@keyframes shade {
+  to {
+    opacity: 1;
+  }
+}
+
+.topbar form {
+  display: flex;
+  align-items: center;
+  width: 340px;
+  height: 44px;
+  padding-left: 16px;
+  border-radius: var(--r-pill);
+  color: var(--font-2);
+}
+
+.topbar form:has(input:focus-visible) {
+  outline: 2px solid var(--font-1);
+  outline-offset: 2px;
+}
+
+/* only where the menu has no room for it */
+.topbar .settings {
+  display: none;
+}
+
+.topbar .settings[aria-current] {
+  background: var(--font-1);
+  color: var(--color-0);
+}
+
+@media (width < 600px) {
+  .topbar {
+    right: 12px;
+    left: 12px;
+    gap: 8px;
+  }
+
+  .topbar form {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .topbar .settings {
+    display: grid;
+  }
+}
+
+.topbar input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0 12px;
+  border: 0;
+  /* the ring is on the whole field */
+  outline: 0;
+  background: none;
+  color: var(--font-1);
+}

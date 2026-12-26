@@ -1,703 +1,443 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,100;9..40,200;9..40,300;9..40,400;9..40,500;9..40,600;9..40,700;9..40,800;9..40,900;9..40,1000&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Sofia+Sans+Condensed:wght@700..900&family=Sofia+Sans:wght@400..700&display=swap');
 
 :root {
-  --color-0: #0f1115;
-  --color-1: #1a1d24;
-  --color-1b: #1a1d24ea;
-  --color-2: #22252e;
-  --color-3: #2c2e3a;
-  --color-4: #32333f;
-  --color-important: #ff456d;
-  /* #ffc4c9 */
-  --color-dark-opacity: rgba(0, 0, 0, 0.6);
-  --color-warning: #ff5454;
-  --color-alert: #e5a639;
-  --color-success: #45ad67;
-  --color-info: #3fa0d0;
+  --tint: #ff5560;
 
-  --font-1: #f1f2f6;
-  --font-2: #bec0cc;
-  --font-3: #89919a;
-  /* --font-4: rgb(87, 87, 87); */
-  --font-3-transparent: rgba(168, 168, 168, 0.5);
+  /* neutral: the colour comes from the artwork */
+  --color-0: #060607;
+  --color-1: #0b0b0d;
+  --color-2: #17171a;
+  --color-3: #242428;
+  --color-4: #37373d;
+  --font-1: #f7f7f8;
+  --font-2: #c3c3c9;
+  --font-3: #9b9ba3;
+  --color-warning: #ff8f7a;
+  /* what the content of a page sits on: the scene shows through a little */
+  --veil: rgb(11 11 13 / 0.88);
 
-  --font-weight: 600;
-  --border-radius: 12px;
-  /* --border-radius: 8px; */
-  --transition: 0.2s ease;
-  --shadow: rgba(0, 0, 0, 0.16) 0px 3px 6px, rgba(0, 0, 0, 0.23) 0px 3px 6px;
-  --shadow-cover: black 0px 30px 20px -20px;
+  --glass: rgb(14 14 17 / 0.58);
+  --glass-line: rgb(255 255 255 / 0.12);
+  /* controls: light over whatever is behind them */
+  --fill: rgb(255 255 255 / 0.09);
+  --fill-hover: rgb(255 255 255 / 0.16);
+  /* and over a picture */
+  --over: rgb(255 255 255 / 0.17);
+  --over-hover: rgb(255 255 255 / 0.27);
 
-  --height-window-controls: 25px;
-  --height-navbar: 64px;
+  /* the app's icon: a circle with one straight corner; stretched, in a panel
+     and in a picture it keeps that corner */
+  --r-drop: 50% 50% 8% 50%;
+  --r-pill: 22px 22px 5px 22px;
+  --r-panel: 28px 28px 6px 28px;
+  --r-picture: 16px 16px 4px 16px;
+
+  /* what a phone keeps for its own bars and its camera */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+
+  /* the menu floats over the left edge: the pages start after it */
+  --rail: 64px;
+  --left: calc(116px + var(--safe-left));
+  --right: calc(40px + var(--safe-right));
+  --topbar: 64px;
+  --top: calc(var(--safe-top) + var(--topbar) + 24px);
+  /* what the menu takes at the bottom: on a phone it goes there */
+  --bar: 0px;
+  --gap: 18px;
+
+  --fast: 140ms ease-out;
+  --page: 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  --condensed: 'Sofia Sans Condensed', 'Arial Narrow', system-ui, sans-serif;
+
+  color-scheme: dark;
+  accent-color: var(--color-important);
 }
 
-/* Scrollbar */
-::-webkit-scrollbar {
-  width: 10px;
+/* a tablet, or a phone on its side */
+@media (width < 960px) {
+  :root {
+    --left: calc(96px + var(--safe-left));
+    --right: calc(24px + var(--safe-right));
+  }
 }
 
-::-webkit-scrollbar-track {
-  background-color: var(--color-1);
-  border-radius: 5px;
+/* a phone */
+@media (width < 600px) {
+  :root {
+    --left: 16px;
+    --right: 16px;
+    --topbar: 56px;
+    --top: calc(var(--safe-top) + var(--topbar) + 16px);
+    --bar: calc(74px + var(--safe-bottom));
+    --gap: 10px;
+  }
 }
 
-::-webkit-scrollbar-thumb {
-  border-radius: 5px;
-  background-color: var(--color-2);
-  border: 2px solid transparent;
-  background-clip: content-box;
-  transition: var(--transition);
+/* what is the viewer's: progress, the current one, what is switched on.
+   Always as light, whatever the colour of the anime */
+:root,
+.tinted {
+  --color-important: var(--tint);
+  --on-important: var(--color-0);
 }
 
-::-webkit-scrollbar-thumb:hover {
-  background-color: var(--color-3);
-}
-
-::-webkit-scrollbar-thumb:active {
-  background-color: #c83656;
+@supports (color: oklch(from red l c h)) {
+  :root,
+  .tinted {
+    --color-important: oklch(from var(--tint) 0.72 clamp(0.1, c, 0.17) h);
+  }
 }
 
 * {
   margin: 0;
-  font-family: 'DM Sans', sans-serif;
-  /* font-size: 16px; */
-
-  /* everything unselectable */
-  -moz-user-select: -moz-none;
-  -khtml-user-select: none;
-  -webkit-user-select: none;
-  -ms-user-select: none;
+  box-sizing: border-box;
+  /* an app, not a page: only what is worth copying can be selected */
   user-select: none;
-  /* z-index: 1; */
 }
 
+html,
+body,
 #root {
   height: 100%;
 }
 
-html,
-body {
-  background: var(--color-1);
-  background-repeat: no-repeat;
-  background-attachment: fixed;
-  width: 100%;
-  height: 100%;
+html {
+  scrollbar-color: rgb(255 255 255 / 0.4) transparent;
+  overscroll-behavior: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
 }
 
 body {
   overflow: hidden;
-  border-radius: 5px;
-}
-
-
-
-img {
-  display: block;
-  font-style: italic;
-  user-select: none;
-  -moz-user-select: none;
-  -webkit-user-drag: none;
-  -webkit-user-select: none;
-  -ms-user-select: none;
-}
-
-.draggable-section {
-  -webkit-app-region: drag;
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 28px;
-  background-color: transparent;
-}
-
-.body-container {
-  width: 100%;
-  height: 100%;
-  /* the top padding stays inside the window height: otherwise the
-     page ends below the window and its last rows can't be scrolled to */
-  box-sizing: border-box;
-  z-index: 20;
-  overflow-x: hidden;
-  overflow-y: auto;
-
-  /* window controls + top bar */
-  padding-top: calc(var(--height-window-controls) + var(--height-navbar) + 8px);
-  /* margin-bottom: 200px; */
-}
-
-.auto-update-page {
-  position: relative;
-  width: 450px;
-  height: 600px;
-  border-radius: var(--border-radius);
   background: var(--color-1);
-  background-repeat: no-repeat;
-  background-attachment: fixed;
-  display: flex;
-  flex-direction: column;
-}
-
-.auto-update-page .content-wrapper {
-  width: calc(100% - 60px);
-  height: calc(100% - 60px);
-  display: flex;
-  justify-content: center;
-  padding: 30px;
-}
-
-.auto-update-page .content {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-}
-
-.auto-update-page .content h1 {
   color: var(--font-1);
-  text-align: center;
+  font: 400 1rem/1.5 'Sofia Sans', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 
-.auto-update-page .content h2#auto-update-date {
-  font-size: 0.9rem;
-  font-weight: var(--font-weight);
-}
-
-.auto-update-page .content h2 {
-  color: var(--font-3);
-  text-align: center;
-}
-
-.auto-update-page .content h3#auto-update-megabytes {
-  color: var(--font-3);
-  text-align: center;
-}
-
-.auto-update-page .content .notes {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.auto-update-page .content .notes #auto-update-notes {
-  width: 340px;
-  height: 340px;
-  display: flex;
-  overflow-x: hidden;
-  overflow-y: auto;
-  color: var(--font-3);
-  background-color: var(--color-0);
-  border-radius: var(--border-radius);
-}
-
-.auto-update-page .content .bar {
-  width: 100%;
-  margin: 0;
-  position: static;
-  margin: 10px 0;
-  background-color: var(--color-0);
-}
-
-.auto-update-page .content .progress-bar {
-  width: 0%;
-  background-color: var(--color-important);
-}
-
-.auto-update-page .content .buttons {
-  width: 100%;
-  height: 60px;
-  display: flex;
-  gap: 30px;
-}
-
-.auto-update-page .content .buttons button {
-  width: 100%;
-  height: 100%;
-  border: none;
-  outline: none;
-  color: var(--font-1);
-  background-color: var(--color-0);
-  font-size: 1.2rem;
-  font-weight: var(--font-weight);
-  border-radius: var(--border-radius);
-  /* cursor: pointer; */
-  transition: var(--transition);
-}
-
-.auto-update-page .content .buttons button#auto-update-download {
-  color: var(--color-success);
-}
-
-.auto-update-page .content .buttons button:hover {
-  filter: brightness(0.8);
-}
-
-.auto-update-page .content .buttons button:active {
-  filter: brightness(0.7);
-}
-
-/* MAIN SECTION */
-
-.main-container {
-  /* width: calc(100% - 50px);
-    height: calc(100% - 50px); */
-  position: relative;
-  width: calc(100% - 90px);
-  min-height: calc(100% - 85px);
-  margin: 0 0px 15px 15px;
-  margin: 0;
-  background-color: var(--color-1);
-  border-radius: var(--border-radius);
-  /* the same space under every page's content as at its sides */
-  padding: 25px 45px 45px;
-}
-
-.main-container .footer {
-  position: absolute;
-  bottom: 0;
-  right: 45px;
-  color: var(--font-3);
-  font-size: 1rem;
-  font-weight: bold;
-}
-
-main {
-  color: var(--font-1);
-  /* padding-top: 80px; */
-  position: relative;
-}
-
-/* .option {
-  padding: 5px 10px;
-  margin: 5px;
-  cursor: pointer;
-  border: 1px solid #ccc;
-  border-radius: 5px;
-  transition: background-color 0.3s ease;
-}
-
-.option:hover {
-  background-color: #f0f0f0;
-}
-
-.option.selected {
-  background-color: #007bff;
-  color: #fff;
-} */
-
-section {
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  z-index: 2;
-}
-
-section.hide-section {
-  display: none;
-}
-
-section:not(:last-child) {
-  margin-bottom: 25px;
+h1,
+h2,
+h3 {
+  font-family: var(--condensed);
+  font-weight: 800;
+  line-height: 1.05;
+  text-wrap: balance;
 }
 
 h1 {
-  color: var(--font-1);
-  font-weight: 800;
-  font-size: 1.5rem;
-  margin-bottom: 15px;
+  font-size: 2.75rem;
+  letter-spacing: -0.01em;
 }
 
-main.search {
-  display: flex;
-  flex-direction: row;
-  gap: 10px;
+h2 {
+  font-size: 1.625rem;
 }
 
-main .filters-container {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 35px;
+h3 {
+  font-size: 1.25rem;
 }
 
-main .filters-container .filter {
-  display: flex;
-  flex-direction: column;
-  gap: 15px;
-  /* flex-basis: 100%; */
-  color: var(--font-3);
-  transition: var(--transition);
+p {
+  text-wrap: pretty;
 }
 
-main .filters-container .filter .filter-divisor {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
+ul,
+ol {
+  padding: 0;
+  list-style: none;
 }
 
-main .filters-container .filter.active,
-main .filters-container .filter:hover,
-main .filters-container .filter:focus {
-  color: var(--font-2);
+img {
+  display: block;
+  -webkit-user-drag: none;
 }
 
-main .filters-container .filter input,
-main .filters-container .filter select {
-  border: none;
-  outline: none;
-  height: 30px;
-  padding: 0 10px;
-  font-size: 1rem;
-  font-weight: var(--font-weight);
-  background-color: var(--color-2);
-  border-radius: var(--border-radius);
-  transition: 0.1s ease-out;
-  will-change: transform;
+a {
+  color: inherit;
+  text-decoration: none;
 }
 
-main .filters-container .filter input:hover,
-main .filters-container .filter select:hover {
-  transform: scale(1.1);
+button,
+input,
+select,
+textarea {
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
 }
 
-main .filters-container .filter input::placeholder {
-  color: var(--font-3);
+button {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: inherit;
 }
 
-main .filters-container .filter input {
-  color: var(--font-1);
-}
-
-main .filters-container .filter select {
-  color: var(--font-3);
-}
-
-main .filters-container .filter select.active {
-  color: var(--font-1);
-}
-
-main .filters-container .filter .i {
-  margin-right: 5px;
-}
-
-main .filters-container .filter h2 {
-  color: var(--font-2);
-  font-size: 1.4rem;
-}
-
-main .search-buttons-container {
-  width: 100%;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin-top: 25px;
-}
-
-main .filters-container .buttons {
-  display: flex;
-  gap: 10px;
-  height: 35px;
-}
-
-main .search-buttons-container .search-tags {
-  position: absolute;
-  left: 0;
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  color: var(--font-3);
-}
-
-main .search-buttons-container .search-tags .tags-container {
-  display: flex;
-  gap: 10px;
-}
-
-main .search-buttons-container .search-tags .tags-container .tag {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 5px 10px;
-  background-color: var(--color-3);
-  border-radius: var(--border-radius);
-  font-weight: var(--font-weight);
-}
-
-main button#search-submit {
-  border: none;
-  outline: none;
-  width: 100%;
-  height: 100%;
-  padding: 0 10px;
-  font-size: 1.1rem;
-  font-weight: var(--font-weight);
-  color: var(--color-0);
-  background-color: var(--color-important);
-  border-radius: var(--border-radius);
-}
-
-main button#search-clear {
-  border: none;
-  outline: none;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  height: 100%;
-  padding: 0 10px;
-  font-size: 1.1rem;
-  font-weight: var(--font-weight);
-  color: var(--font-3);
-  background-color: var(--color-3);
-  border-radius: var(--border-radius);
-}
-
-main button#search-submit:hover,
-main button#search-clear:hover {
-  filter: brightness(0.9);
-}
-
-main button#search-submit:active,
-main button#search-clear:active {
-  filter: brightness(0.8);
-}
-
-main .entries-container {
-  width: 100%;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, max-content));
-  justify-content: center;
-  /* rows 45px apart, columns 25px: as the old 20px card margin did,
-     but without extra space after the last row */
-  gap: 45px 25px;
-  margin-top: 20px;
-}
-
-main .entries-container .activity-indicator {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-}
-
-.settings-page {
-  position: relative;
-  display: flex;
-  align-items: flex-start;
-  gap: 40px;
-  margin-top: 10px;
-}
-
-/* sections: a plain list of buttons; the open one gets a filled row */
-.settings-page .left {
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  width: 240px;
-}
-
-.settings-page .settings-sections {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin-bottom: 20px;
-}
-
-.settings-page .settings-sections button {
-  min-height: 44px;
-  padding: 0 16px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: var(--font-2);
-  font-family: inherit;
-  font-size: 1rem;
-  font-weight: 500;
-  text-align: left;
+button,
+select,
+summary,
+a[href],
+label:has(input:is([type='checkbox'], [type='radio'], [type='file'])) {
   cursor: pointer;
-  transition: background-color var(--transition), color var(--transition);
+  touch-action: manipulation;
 }
 
-.settings-page .settings-sections button:hover {
-  background-color: var(--color-2);
-  color: var(--font-1);
+:disabled {
+  cursor: not-allowed;
 }
 
-.settings-page .settings-sections button.active {
-  background-color: var(--color-3);
-  color: var(--font-1);
-  font-weight: 700;
-}
-
-.settings-page .settings-sections button:focus-visible {
+:focus-visible {
   outline: 2px solid var(--font-1);
   outline-offset: 2px;
 }
 
-/* options: one panel, rows split by hairlines instead of separate boxes */
-/* fills the width beside the section list: no empty band on either side */
-.settings-page .right {
-  flex: 1;
-  min-width: 0;
+input,
+textarea,
+.selectable,
+.selectable * {
+  user-select: text;
 }
 
-.settings-page .right h2 {
-  margin: 0 0 16px;
-  font-size: 1.3rem;
-  color: var(--font-1);
+input,
+textarea {
+  caret-color: var(--color-important);
 }
 
-.settings-page .right > .show {
-  border: 1px solid var(--color-3);
-  border-radius: var(--border-radius);
-  background-color: var(--color-2);
-}
-
-.settings-page span.new-item {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  margin-right: 8px;
-  font-weight: 600;
-  padding: 3px 6px;
-  color: var(--color-1);
-  background-color: var(--color-important);
-  border-radius: var(--border-radius);
-}
-
-.settings-page .item {
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  min-height: 64px;
-  padding: 10px 20px;
-  color: var(--font-1);
-  font-size: 0.95rem;
-  line-height: 1.4;
-}
-
-.settings-page .right > .show > .item + .item {
-  border-top: 1px solid var(--color-3);
-}
-
-.settings-page .item p {
-  margin: 0;
-}
-
-.settings-page .item label {
-  flex-shrink: 0;
-  margin-left: auto;
-}
-
-.settings-page .version {
-  padding: 12px 16px 0;
-  font-size: 0.85rem;
-  color: var(--font-3);
-  border-top: 1px solid var(--color-3);
-}
-
-.settings-page .version p {
-  margin: 0 0 4px;
-}
-
-@media (max-width: 900px) {
-  .settings-page {
-    flex-direction: column;
-    gap: 20px;
-  }
-
-  .settings-page .left {
-    width: 100%;
-  }
-
-  .settings-page .settings-sections {
-    flex-direction: row;
-    flex-wrap: wrap;
-  }
-}
-
-.settings-page form {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.settings-page form p {
-  color: var(--font-1);
-}
-
-.settings-page form .form-element {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-}
-
-.settings-page img {
-  width: 75px;
-}
-
-.settings-page button#exit {
-  position: absolute;
-  top: -25px;
-  right: -25px;
-  margin: 10px;
-  color: var(--font-1);
-  font-size: 2rem;
-  font-weight: var(--font-weight);
-  /* cursor: pointer; */
-  background-color: transparent;
-  border: none;
-  outline: none;
-  transition: var(--transition);
-  z-index: 50;
-}
-
-.settings-page button#exit:hover {
-  color: var(--color-important);
-}
-
-.settings-page button#exit:active {
-  filter: brightness(0.9);
-}
-
-/* live search */
-main.search .search-results {
-  flex: 1;
-  min-width: 0;
-}
-
-main.search .search-status {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 100%;
-  margin: 80px 0 0;
-  font-size: 1.1rem;
-  text-align: center;
-  white-space: nowrap;
-  color: var(--font-3);
-}
-
-main.search .entries-container.refreshing {
-  opacity: 0.5;
-  transition: opacity 0.2s ease;
-}
-
-/* number inputs (search "Year"): no native browser spinner */
-main.search input[type='number']::-webkit-inner-spin-button,
-main.search input[type='number']::-webkit-outer-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-main.search input[type='number'] {
-  -moz-appearance: textfield;
-  appearance: textfield;
-}
-
-main.search .search-section-title {
-  margin: 10px 0 0;
-  font-size: 1.2rem;
+::placeholder {
   color: var(--font-2);
+  opacity: 1;
+}
+
+::selection {
+  background: var(--color-important);
+  color: var(--on-important);
+}
+
+/* what only a screen reader needs */
+.hidden-text {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* smoked glass: only for what floats over a picture */
+.glass {
+  border: 1px solid var(--glass-line);
+  background: var(--glass);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), 0 18px 48px rgb(0 0 0 / 0.32);
+  backdrop-filter: blur(22px) saturate(1.5);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+  .glass {
+    background: rgb(20 20 23 / 0.94);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass {
+    background: var(--color-2);
+    backdrop-filter: none;
+  }
+}
+
+/* one over another: the scene, the page, the top bar and the menu */
+.app {
+  /* the scroll of the page moves the focus of the scene */
+  timeline-scope: --page;
+  height: 100%;
+}
+
+.stage {
+  position: relative;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* the page of the menu waits under the anime that is open */
+.page {
+  position: relative;
+  height: 100%;
+}
+
+.page[inert],
+.body-container[inert] {
+  visibility: hidden;
+}
+
+.body-container {
+  /* where the veil starts and where it is complete; pages with a scene move them */
+  --clear: 0px;
+  --covered: 0px;
+  scroll-timeline: --page block;
+  container: page / inline-size;
+  isolation: isolate;
+  /* what is absolute inside scrolls with it, instead of making the window longer */
+  position: relative;
+  height: 100%;
+  padding: var(--top) var(--right) calc(var(--bar) + 56px) var(--left);
+  /* what takes the focus never stays under the bars */
+  scroll-padding-block: var(--top) calc(var(--bar) + 24px);
+  overflow: hidden auto;
+  background: linear-gradient(
+      to bottom,
+      transparent var(--clear),
+      var(--veil) var(--covered)
+    )
+    local;
+}
+
+.body-container > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px 32px;
+  margin-bottom: 28px;
+}
+
+/* the scene follows the scroll of the page on top */
+[inert] .body-container,
+.body-container[inert] {
+  scroll-timeline: none;
+}
+
+.section {
+  margin-top: 40px;
+}
+
+.section > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 24px;
+  min-height: 44px;
+  margin-bottom: 12px;
+}
+
+.not-loaded {
+  color: var(--font-2);
+}
+
+/* covers: a whole number of them fills the width, in rows and in grids */
+.covers {
+  --cols: 6;
+  display: grid;
+  grid-template-columns: repeat(calc(var(--cols) + var(--more-covers, 0)), minmax(0, 1fr));
+  gap: 28px var(--gap);
+}
+
+.covers.row {
+  grid-template-columns: none;
+  grid-auto-columns: calc(
+    (100% - (var(--cols) + var(--more-covers, 0) - 1) * var(--gap)) /
+      (var(--cols) + var(--more-covers, 0))
+  );
+  grid-auto-flow: column;
+}
+
+.covers.stills {
+  --cols: 4;
+  --more-covers: 0;
+}
+
+:root[data-covers='small'] {
+  --more-covers: 2;
+}
+
+:root[data-covers='large'] {
+  --more-covers: -1;
+}
+
+@container page (width < 900px) {
+  .covers {
+    --cols: 5;
+  }
+
+  .covers.stills {
+    --cols: 3;
+  }
+}
+
+@container page (width < 680px) {
+  .covers {
+    --cols: 4;
+  }
+
+  .covers.stills {
+    --cols: 2;
+  }
+}
+
+/* a phone, or a panel as narrow as one */
+@container page (width < 540px) {
+  .covers {
+    --cols: 3;
+    row-gap: 20px;
+  }
+
+  /* a piece of the next one: there is more to the side */
+  .covers.row {
+    --cols: 2.6;
+  }
+}
+
+@media (width < 600px) {
+  :root[data-covers='small'] {
+    --more-covers: 1;
+  }
+}
+
+@container page (min-width: 1240px) {
+  .covers {
+    --cols: 7;
+  }
+}
+
+@container page (min-width: 1440px) {
+  .covers {
+    --cols: 8;
+  }
+
+  .covers.stills {
+    --cols: 5;
+  }
+}
+
+@container page (min-width: 1680px) {
+  .covers {
+    --cols: 9;
+  }
+}
+
+@container page (min-width: 2000px) {
+  .covers {
+    --cols: 11;
+  }
+
+  .covers.stills {
+    --cols: 6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* the same, chosen in Settings */
+:root[data-motion='less'] :is(*, ::before, ::after) {
+  animation: none !important;
+  transition: none !important;
 }

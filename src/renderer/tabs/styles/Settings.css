@@ -1,0 +1,123 @@
+.settings > section {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 720px);
+  gap: 8px 40px;
+  padding-block: 28px;
+}
+
+.settings > section + section {
+  border-top: 1px solid var(--color-3);
+}
+
+.setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  min-height: 60px;
+  padding-block: 10px;
+}
+
+.setting > * {
+  flex: none;
+  max-width: 100%;
+}
+
+.setting > :first-child {
+  flex: 0 1 auto;
+}
+
+.setting small {
+  display: block;
+  margin-top: 2px;
+  color: var(--font-3);
+  font-size: 0.875rem;
+}
+
+.setting .answer {
+  flex: 1;
+  color: var(--font-2);
+  font-size: 0.875rem;
+  text-align: right;
+}
+
+.setting .actions {
+  display: flex;
+  gap: 12px;
+}
+
+.tints {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.tints input {
+  appearance: none;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border-radius: var(--r-drop);
+  cursor: pointer;
+}
+
+@media (pointer: coarse) {
+  .tints {
+    gap: 6px;
+  }
+
+  .tints input {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.tints input:checked {
+  box-shadow: 0 0 0 3px var(--color-1), 0 0 0 6px var(--font-1);
+}
+
+.tints input:focus-visible {
+  outline-offset: 8px;
+}
+
+/* the seven do not fit in a row: four and three */
+@media (width < 380px) {
+  .tints {
+    width: 200px;
+  }
+}
+
+@media (width < 1000px) {
+  .settings > section {
+    grid-template-columns: minmax(0, 720px);
+  }
+}
+
+/* a wide answer goes under its question */
+@media (width < 600px) {
+  .setting {
+    flex-wrap: wrap;
+    gap: 10px 16px;
+  }
+
+  .setting > :first-child {
+    flex: 1 1 200px;
+  }
+
+  .setting .answer {
+    flex-basis: 100%;
+    order: 1;
+    text-align: left;
+  }
+
+  .setting .answer:empty {
+    display: none;
+  }
+
+  .setting .actions {
+    flex-wrap: wrap;
+  }
+}

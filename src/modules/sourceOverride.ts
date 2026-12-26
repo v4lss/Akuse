@@ -6,6 +6,8 @@ import Store from 'electron-store';
  * source of the audio chosen for that series (dub or subtitles).
  */
 
+export type Provider = 'LATINO' | 'ANIMEAV1_SUB' | 'LATINOHENTAI' | 'HENTAILA';
+
 const STORE = new Store();
 let override: string | null = null;
 

@@ -1,5 +1,6 @@
 import Store from 'electron-store';
-import { Provider } from '../renderer/tabs/Tab4';
+
+import type { Provider } from './sourceOverride';
 
 const STORE = new Store();
 
@@ -12,13 +13,10 @@ const defaultValues = {
   intro_skip_time: 85,
   key_press_skip: 5,
   show_duration: true,
-  trailer_volume_on: false,
   volume: 1,
-  episodes_per_page: 30,
   history: { entries: {} },
   provider_match_cache: {},
   adult_content: true,
-  light_mode: false,
 };
 
 export const setDefaultStoreVariables = () => {
@@ -35,29 +33,17 @@ export const setDefaultStoreVariables = () => {
   // replaced by the audio chosen per series ('series_audio')
   if (STORE.has('fallback_source')) STORE.delete('fallback_source');
 
-  // "Latino" gained new sources (HenaoJara): forget its remembered
-  // matches once, so every anime is searched again in all of them.
-  // Version 3: LatinoHentai changed all its addresses
-  const LATINO_SOURCES_VERSION = 3;
+  // "Latino" gained new sources (HenaoJara, Anime-JL): forget its remembered
+  // matches once, so every anime is searched again in all of them
+  const LATINO_SOURCES_VERSION = 4;
   const version = (STORE.get('latino_sources_version') as number) ?? 1;
   if (version < LATINO_SOURCES_VERSION) {
     const cache = (STORE.get('provider_match_cache') ?? {}) as Record<string, any>;
     for (const key of Object.keys(cache))
-      if (
-        key.includes('-LATINOHENTAI-') ||
-        (version < 2 && key.includes('-LATINO-'))
-      )
-        delete cache[key];
+      if (/-LATINO(HENTAI)?-/.test(key)) delete cache[key];
     STORE.set('provider_match_cache', cache);
     STORE.set('latino_sources_version', LATINO_SOURCES_VERSION);
   }
-};
-
-export const getSourceFlag = async (): Promise<Provider | null> => {
-  const source = STORE.get('source_flag') as Provider;
-  return ['LATINO', 'ANIMEAV1_SUB', 'HENTAILA', 'LATINOHENTAI'].includes(source)
-    ? source
-    : null;
 };
 
 export const getProviderSearchMatch = (
@@ -66,12 +52,9 @@ export const getProviderSearchMatch = (
   dubbed: boolean,
 ): any | null => {
   const cache = STORE.get('provider_match_cache', {}) as any;
-  const key = `${anilistId}-${provider}-${dubbed}`;
+  const match = cache[`${anilistId}-${provider}-${dubbed}`];
 
-  console.log(key);
-  console.log(cache[key]);
-
-  return cache[key] ?? null;
+  return match && !(match.until < Date.now()) ? match : null;
 };
 
 /**
@@ -100,6 +83,8 @@ export const setProviderSearchMatch = (
     id: choice.id,
     title: choice.title,
     image: choice.image,
+    // some of the sites did not answer: they are asked again the next day
+    until: choice.partial ? Date.now() + 24 * 60 * 60 * 1000 : undefined,
   };
 
   cache[key] = {

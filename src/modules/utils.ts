@@ -5,35 +5,10 @@ import {
   MediaFormat,
   MediaStatus,
   MediaTypes,
-  Relation,
   RelationType,
   RelationTypes,
 } from '../types/anilistGraphQLTypes';
-import { t } from './i18n';
-
-const MONTHS = {
-  '1': 'January',
-  '2': 'February',
-  '3': 'March',
-  '4': 'April',
-  '5': 'May',
-  '6': 'June',
-  '7': 'July',
-  '8': 'August',
-  '9': 'September',
-  '01': 'January',
-  '02': 'February',
-  '03': 'March',
-  '04': 'April',
-  '05': 'May',
-  '06': 'June',
-  '07': 'July',
-  '08': 'August',
-  '09': 'September',
-  '10': 'October',
-  '11': 'November',
-  '12': 'December',
-};
+import { getLocale, t } from './i18n';
 
 const DISCORD_PHRASES: string[] = [
   'On a trip with the Survey Corps.',
@@ -55,23 +30,6 @@ const DISCORD_PHRASES: string[] = [
   'Collecting cards in Greed Island.',
 ];
 
-/** season number written in the titles ("Season 2", "2nd Season", "S2"), or null */
-export const getSeasonFromTitles = (media: Media): number | null => {
-  const titles = [
-    media.title?.english,
-    media.title?.romaji,
-    ...(media.synonyms ?? []),
-  ];
-  for (const title of titles) {
-    const match = title?.match(
-      /\bseason (\d+)\b|\b(\d+)(?:st|nd|rd|th) season\b|\bs(\d+)\b|\btemporada (\d+)\b/i,
-    );
-    const season = Number(match?.slice(1).find(Boolean));
-    if (season) return season;
-  }
-  return null;
-};
-
 export const getRandomDiscordPhrase = (): string =>
   t(DISCORD_PHRASES[Math.floor(Math.random() * DISCORD_PHRASES.length)]);
 
@@ -90,19 +48,6 @@ export const airingDataToListAnimeData = (
       mediaId: null,
       progress: null,
       media: value.media as Media,
-    };
-  });
-};
-
-export const relationsToListAnimeData = (
-  relations: Relation[],
-): ListAnimeData[] => {
-  return relations.map((value) => {
-    return {
-      id: null,
-      mediaId: null,
-      progress: null,
-      media: value.node,
     };
   });
 };
@@ -127,6 +72,18 @@ export const animeDataToListAnimeData = (
 
   return [];
 };
+
+/** Chinese animation, which AniList lists next to anime. Akuse does not offer it */
+export const isChinese = ({ countryOfOrigin }: Media) => countryOfOrigin === 'CN';
+
+/** what people who watched an anime also recommend */
+export const recommendedOf = ({ recommendations }: Media): ListAnimeData[] =>
+  (recommendations?.nodes ?? [])
+    .filter(({ mediaRecommendation: media }) => media && !isChinese(media))
+    .map(
+      ({ mediaRecommendation: media }) =>
+        ({ id: null, mediaId: null, media }) as ListAnimeData,
+    );
 
 /**
  * Gets the anime title (english or romaji)
@@ -165,55 +122,16 @@ export const getTitlesAndSynonyms = (animeEntry: Media): string[] => {
     : animeTitles.concat(Object.values(animeEntry.synonyms));
 };
 
-/**
- * Gets the anime episodes number from 'episodes' or 'nextAiringEpisode'
- *
- * @param {*} animeEntry
- * @returns episodes number
- */
-export const getEpisodes = (animeEntry: Media): number | null | undefined =>
-  animeEntry.episodes == null
-    ? animeEntry.nextAiringEpisode == null
-      ? null
-      : animeEntry.nextAiringEpisode.episode - 1
-    : animeEntry.episodes;
+const getRelated =
+  (type: RelationType) =>
+  ({ relations }: Media): Media | null =>
+    relations?.edges.find(
+      ({ relationType, node }) =>
+        relationType === type && node.type === MediaTypes.Anime,
+    )?.node ?? null;
 
-/**
- * Get the sequel from the media.
- *
- * @param {*} animeEntry
- * @returns sequel
- */
-export const getSequel = (animeEntry: Media): Media | null => {
-  const relations = animeEntry.relations;
-  if (!relations) return null;
-
-  for (const relation of relations.edges) {
-    const sequel =
-      relation.relationType === RelationTypes.Sequel &&
-      relation.node.type === MediaTypes.Anime &&
-      relation.node;
-    if (!sequel) continue;
-
-    return sequel;
-  }
-
-  return null;
-  // const sequel: Relation = relations.edges.reduce((previous, value) => {
-  //   const media = value.node;
-
-  //   console.log(value.relationType === RelationTypes.Sequel, media.type)
-
-  //   return value.relationType === RelationTypes.Sequel &&
-  //          media.type === MediaTypes.Anime &&
-  //          value || previous;
-  // });
-
-  // if (sequel.relationType !== "SEQUEL" && sequel.node.type !== MediaTypes.Anime)
-  //   return null
-
-  // return sequel.node;
-};
+export const getSequel = getRelated(RelationTypes.Sequel);
+export const getPrequel = getRelated(RelationTypes.Prequel);
 
 /**
  * Gets the anime available episodes number from 'episodes' or 'nextAiringEpisode'
@@ -221,24 +139,19 @@ export const getSequel = (animeEntry: Media): Media | null => {
  * @param {*} animeEntry
  * @returns available episodes number
  */
-export const getAvailableEpisodes = (animeEntry: Media) =>
-  animeEntry.nextAiringEpisode == null
-    ? animeEntry.episodes == null
+export const getAvailableEpisodes = (animeEntry: Media) => {
+  const next = animeEntry.nextAiringEpisode;
+  if (next == null)
+    return animeEntry.episodes == null
       ? animeEntry.airingSchedule?.edges &&
-        animeEntry.airingSchedule?.edges[
-          animeEntry.airingSchedule.edges.length - 1
-        ]?.node?.episode
-      : animeEntry.episodes
-    : animeEntry.nextAiringEpisode.episode - 1;
-
-/**
- * Gets an anime mean score
- *
- * @param {*} animeEntry
- * @returns anime mean score
- */
-export const getParsedMeanScore = (animeEntry: Media) =>
-  animeEntry.meanScore == null ? '?' : animeEntry.meanScore;
+          animeEntry.airingSchedule?.edges[
+            animeEntry.airingSchedule.edges.length - 1
+          ]?.node?.episode
+      : animeEntry.episodes;
+  // data saved some time ago (history): that episode is out by now
+  const aired = !!next.airingAt && next.airingAt * 1000 < Date.now();
+  return aired ? next.episode : next.episode - 1;
+};
 
 /**
  * Gets the anime user status
@@ -259,15 +172,6 @@ export const getScore = (animeEntry: Media) =>
   animeEntry.mediaListEntry == null ? -1 : animeEntry.mediaListEntry.score;
 
 /**
- * Gets the user anime progress
- *
- * @param {*} animeEntry
- * @returns anime progress
- */
-export const getProgress = (animeEntry: Media): number | undefined =>
-  animeEntry.mediaListEntry == null ? 0 : animeEntry.mediaListEntry.progress;
-
-/**
  * Returns whether an anime is available or not
  *
  * @param {*} animeEntry
@@ -282,60 +186,16 @@ export const isAnimeAvailable = (animeEntry: Media) => {
   );
 };
 
-/**
- * Returns an object containing how much time remains before the next episode airs
- *
- * @param {*} animeEntry
- * @returns
- */
-export const getTimeUntilAiring = (
-  animeEntry: Media,
-): { days: number; hours: number; minutes: number; seconds: number } | null => {
-  if (animeEntry.nextAiringEpisode == null) return null;
-
-  let seconds = animeEntry.nextAiringEpisode.timeUntilAiring;
-  let days = Math.floor(seconds / (3600 * 24));
-
-  seconds -= days * 3600 * 24;
-  let hours = Math.floor(seconds / 3600);
-
-  seconds -= hours * 3600;
-  let minutes = Math.floor(seconds / 60);
-
-  seconds -= minutes * 60;
-
-  return {
-    days: days,
-    hours: hours,
-    minutes: minutes,
-    seconds: seconds,
-  };
-};
-
 export const getMediaListId = (animeEntry: Media) =>
   animeEntry.mediaListEntry == null ? -1 : animeEntry.mediaListEntry.id;
 
-/**
- * Gets the trailer url
- *
- * @param {*} animeEntry
- * @returns
- */
-export const getTrailerUrl = (animeEntry: Media) =>
-  animeEntry.trailer == null
-    ? ''
-    : animeEntry.trailer.site == 'youtube'
-      ? `https://www.youtube.com/embed/${animeEntry.trailer.id}`
-      : '';
+/** a movie or a song: one video, without episodes to count or choose */
+export const isSingle = ({ format }: Media) =>
+  format === 'MOVIE' || format === 'MUSIC';
 
-/**
- * Removes unwanted spaces/new lines from anime description
- *
- * @param {*} description
- * @returns parsed description
- */
-export const parseDescription = (description: string) =>
-  description == null ? '' : description.replace('<br>', '');
+/** YouTube's id of the video of a song */
+export const getVideoId = ({ trailer }: Media) =>
+  trailer?.site === 'youtube' ? trailer.id : undefined;
 
 /**
  * Parses anime status into a better human-readable name
@@ -407,20 +267,6 @@ export const getParsedFormat = (
 };
 
 /**
- * Return '?' if there is no season year
- *
- * @param {*} animeEntry
- * @returns
- */
-export const getParsedSeasonYear = (animeEntry: Media | undefined): string => {
-  if (animeEntry?.seasonYear) {
-    return animeEntry.seasonYear?.toString();
-  } else {
-    return '?';
-  }
-};
-
-/**
  * Capitalizes the first letter of a string
  *
  * @param {*} string
@@ -430,24 +276,18 @@ export const capitalizeFirstLetter = (string: string) =>
   string.toLowerCase().charAt(0).toUpperCase() + string.toLowerCase().slice(1);
 
 /**
- * Returns whether a div is cropped (with -webkit-line-clamp) or not
- *
- * @param {*} div
- * @returns
- */
-export const isEllipsisActive = (div: HTMLElement) =>
-  div.scrollHeight > div.clientHeight;
-
-/**
  * parses airdate in a better human readable format
  *
  * @param airdate
  * @returns parsed airdate
  */
 export const parseAirdate = (airdate: string) =>
-  `${airdate.split('-')[2]} ${
-    t(MONTHS[airdate.split('-')[1] as keyof typeof MONTHS])
-  } ${airdate.split('-')[0]}`;
+  // at midday: a date alone is midnight in London, the day before in America
+  new Date(`${airdate}T12:00`).toLocaleDateString(getLocale(), {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
 
 /**
  * parses anime titles for episode url searching
@@ -520,3 +360,32 @@ export const toggleIFrameMute = (iFrame: HTMLIFrameElement, mute: boolean) => {
     '*',
   );
 };
+
+/** when an episode airs, in the viewer's time: "mañana, 12:30", "el sábado 3 de enero, 12:30" */
+export const airingDate = (airingAt: number) => {
+  const date = new Date(airingAt * 1000);
+  const days = Math.round(
+    (new Date(date).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86400000,
+  );
+  const day =
+    days < 2
+      ? new Intl.RelativeTimeFormat(getLocale(), { numeric: 'auto' }).format(days, 'day')
+      : t('on {date}', {
+          date: date
+            .toLocaleDateString(getLocale(), {
+              weekday: 'long',
+              day: 'numeric',
+              month: 'long',
+            })
+            .replace(',', ''),
+        });
+  const time = date.toLocaleTimeString(getLocale(), { hour: 'numeric', minute: '2-digit' });
+  return `${day}, ${time}`;
+};
+
+/** the text of an AniList description, without its HTML */
+export const plainText = (html: string) =>
+  new DOMParser()
+    .parseFromString(html.replace(/<br\s*\/?>/gi, '\n'), 'text/html')
+    .body.textContent!.replace(/\n{3,}/g, '\n\n')
+    .trim();

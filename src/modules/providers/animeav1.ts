@@ -1,6 +1,7 @@
 import axios from 'axios';
 
 import { readPageData } from './devalue';
+import { searchAllTitles } from './parallelSearch';
 import { type EpisodeSource, pickServer } from './servers';
 
 /**
@@ -92,11 +93,14 @@ class AnimeAV1API {
     malId?: number,
   ): Promise<any | null> => {
     const checkedSlugs = new Set<string>();
+    const titles = animeTitles.filter(Boolean);
+    let searchFor: (title: string) => Promise<AV1SearchResult[]> = this.search;
 
-    for (const animeSearch of animeTitles) {
-      if (!animeSearch) continue;
-
-      const results = await this.search(animeSearch);
+    for (const [position, animeSearch] of titles.entries()) {
+      // the first title is nearly always enough
+      if (position === 1)
+        searchFor = searchAllTitles(titles.slice(1), this.search);
+      const results = await searchFor(animeSearch);
       if (results.length === 0) continue;
 
       // exact match through MyAnimeList id

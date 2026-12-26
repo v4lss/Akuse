@@ -1,6 +1,7 @@
 //! Titles of the anime dubbed in Latin American Spanish (the "Latino" tag on
-//! anime cards): every page of LatAnime's "latino" category and HenaoJara's
-//! "latino" search, 6 pages at a time, until a page comes back empty.
+//! anime cards): every page of LatAnime's "latino" category, HenaoJara's
+//! "latino" search and Anime-JL's "Latino" genre, 6 pages at a time, until a
+//! page comes back empty.
 //! Returns the raw titles; the interface normalizes them as it does with
 //! AniList titles, so both sides always compare the same way.
 use regex::Regex;
@@ -19,6 +20,7 @@ const HENAOJARA_FALLBACK: &str = "https://ww1.henaojara.net";
 pub struct Catalog {
     latanime: Vec<String>,
     henaojara: Vec<String>,
+    animejl: Vec<String>,
 }
 
 /// LatAnime listing: links to /anime/..., title in their h3 or h2
@@ -43,6 +45,12 @@ pub fn parse_henaojara(html: &str) -> Vec<String> {
         .collect();
     titles.dedup();
     titles
+}
+
+/// Anime-JL listing: title in the h3 of each card
+pub fn parse_animejl(html: &str) -> Vec<String> {
+    static TITLE: LazyLock<Selector> = LazyLock::new(|| Selector::parse("article.Anime h3").unwrap());
+    Html::parse_document(html).select(&TITLE).map(|title| title.text().collect::<String>()).collect()
 }
 
 async fn page(client: reqwest::Client, url: String, parse: fn(&str) -> Vec<String>) -> Option<Vec<String>> {
@@ -82,12 +90,23 @@ async fn henaojara_base(client: &reqwest::Client) -> String {
 #[tauri::command]
 pub async fn spanish_dub_catalog(client: State<'_, reqwest::Client>) -> Result<Catalog, String> {
     let client = client.inner().clone();
-    // both sites at the same time
+    // all the sites at the same time
     let henaojara = tauri::async_runtime::spawn({
         let client = client.clone();
         async move {
             let base = henaojara_base(&client).await;
             crawl(&client, move |n| format!("{base}/animes?buscar=latino&pag={n}"), parse_henaojara).await
+        }
+    });
+    let animejl = tauri::async_runtime::spawn({
+        let client = client.clone();
+        async move {
+            // without the order, the genre is ignored from page 2 on
+            let url = |n| format!("https://www.anime-jl.net/animes?genre%5B%5D=46&order=updated&page={n}");
+            let mut titles = crawl(&client, url, parse_animejl).await;
+            // it also has the dubs of Spain
+            titles.retain(|title| title.to_lowercase().contains("latino"));
+            titles
         }
     });
     let latanime = crawl(
@@ -96,7 +115,11 @@ pub async fn spanish_dub_catalog(client: State<'_, reqwest::Client>) -> Result<C
         parse_latanime,
     )
     .await;
-    Ok(Catalog { latanime, henaojara: henaojara.await.unwrap_or_default() })
+    Ok(Catalog {
+        latanime,
+        henaojara: henaojara.await.unwrap_or_default(),
+        animejl: animejl.await.unwrap_or_default(),
+    })
 }
 
 #[cfg(test)]
@@ -112,5 +135,9 @@ mod tests {
         let henaojara = r#"<a title="Ver Anime Naruto Latino Online Gratis"></a><a title="Ver Anime Naruto Latino Online Gratis"></a>
             <a title="Ver Anime Naruto Sub Online Gratis"></a>"#;
         assert_eq!(parse_henaojara(henaojara), vec!["Naruto Latino"]);
+
+        let animejl = r#"<article class='Anime alt B'><a href='/anime/1/x'><h3 class='Title'>You&#039;re Next Latino</h3></a>
+            <div class='Title'><strong>You&#039;re Next Latino</strong></div></article><h3>Recientes</h3>"#;
+        assert_eq!(parse_animejl(animejl), vec!["You're Next Latino"]);
     }
 }

@@ -2,26 +2,26 @@ import Store from 'electron-store';
 
 import type { Media } from '../types/anilistGraphQLTypes';
 import { invoke } from '@tauri-apps/api/core';
+import { comparable as comparableJL } from './providers/animejl';
 import { comparable } from './providers/henaojara';
 
 /**
  * List of the animes that exist in Español Latino, used for the
  * "Latino" tag on anime cards.
  *
- * It comes from LatAnime's "Latino" catalog (~1000 animes) and
- * HenaoJara's "... Latino" entries (~330), downloaded in the background
- * and kept for 3 days. Neither has MyAnimeList ids, so animes are
- * matched by (normalized) title.
- * Animes checked when opening their page (AnimeAV1 + LatAnime) are
- * remembered too and take priority over the catalog.
+ * It comes from the "Latino" entries of LatAnime (~1000 animes), HenaoJara
+ * (~300) and Anime-JL (~900), downloaded in the background and kept for 3
+ * days. None has MyAnimeList ids, so animes are matched by (normalized) title.
+ * Animes checked when opening their page are remembered too and take
+ * priority over the catalog.
  */
 
 const STORE = new Store();
 const CATALOG_KEY = 'latino_catalog';
 const CONFIRMED_KEY = 'latino_confirmed';
 const MAX_AGE = 3 * 24 * 60 * 60 * 1000;
-// bump when the sources change, so the stored list is downloaded again
-const CATALOG_VERSION = 2;
+// bump when the sources or normalizeTitle change, so the stored list is made again
+const CATALOG_VERSION = 4;
 
 interface StoredCatalog {
   version?: number;
@@ -56,6 +56,8 @@ export const normalizeTitle = (title: string) =>
     .replace(/\s+/g, ' ')
     // "Boku no Hero Academia 2" (AniList) = "... S2" (LatAnime)
     .replace(/([a-z]) ([2-9])\s*$/, '$1 s$2')
+    // "Record of Ragnarok II" (AniList) = "... Temporada 2" (Anime-JL)
+    .replace(/ (ii|iii|iv)\s*$/, (_, n) => ` s${{ ii: 2, iii: 3, iv: 4 }[n as 'ii']}`)
     .replace(/\bs1\b/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
@@ -69,14 +71,17 @@ const notify = () => {
   listeners.forEach((listener) => listener());
 };
 
-/** both catalogs are downloaded and parsed in Rust (src-tauri/src/scraping) */
+/** the catalogs are downloaded and parsed in Rust (src-tauri/src/scraping) */
 const crawlCatalog = async (): Promise<string[]> => {
-  const { latanime, henaojara } = await invoke<{
-    latanime: string[];
-    henaojara: string[];
-  }>('spanish_dub_catalog');
+  const { latanime, henaojara, animejl } = await invoke<
+    Record<'latanime' | 'henaojara' | 'animejl', string[]>
+  >('spanish_dub_catalog');
   return [
-    ...new Set([...latanime.map(normalizeTitle), ...henaojara.map(comparable)]),
+    ...new Set([
+      ...latanime.map(normalizeTitle),
+      ...henaojara.map(comparable),
+      ...animejl.map(comparableJL),
+    ]),
   ].filter(Boolean);
 };
 
@@ -129,6 +134,8 @@ const resultCache = new Map<number, boolean>();
 
 export const setLatinoConfirmed = (anilistId: number, available: boolean) => {
   if (confirmed[anilistId] === available) return;
+  // it may be in a source that is turned off now
+  if (!available && (STORE.get('disabled_sites') as string[] | undefined)?.length) return;
   confirmed[anilistId] = available;
   STORE.set(CONFIRMED_KEY, confirmed);
   notify();

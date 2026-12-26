@@ -3,6 +3,7 @@ import type { ISource, IVideo } from '@consumet/extensions';
 import { browserFetch, proxify, refererOf } from '../../tauri/http';
 import {
   extractDoodstream,
+  extractMega,
   extractMp4Upload,
   extractPixeldrain,
   extractPlayerPage,
@@ -87,8 +88,9 @@ const HOSTS: [(url: string) => boolean, Extract][] = [
   // some sites list broken "embed-undef" links
   [(url) => /mp4upload\.com/.test(url) && !url.includes('undef'), file(extractMp4Upload)],
   [(url) => /pixeldrain\.com/.test(url), file(extractPixeldrain)],
+  [(url) => /\/\/mega\.nz\//.test(url), extractMega],
   [(url) => /\/\/voe\.sx\//.test(url), extractVoe],
-  [isDoodstream, file(extractDoodstream)],
+  [isDoodstream, extractDoodstream],
   [(url) => /uqload\./.test(url), extractPlayerPage],
   [
     (url) => /\/\/www\.yourupload\.com\//.test(url),
@@ -102,12 +104,13 @@ const HOSTS: [(url: string) => boolean, Extract][] = [
 const hostOf = (server: Server) =>
   typeof server === 'string' ? HOSTS.findIndex(([matches]) => matches(server)) : 0;
 
-const resolve = async (server: Server): Promise<IVideo | null> => {
+/** the video of a server; null if it does not work or its host is unknown */
+export const resolve = async (server: Server): Promise<IVideo | null> => {
   const video =
     typeof server === 'string'
-      ? await HOSTS[hostOf(server)][1](server).catch(() => null)
+      ? await HOSTS[hostOf(server)]?.[1](server).catch(() => null)
       : server;
-  return video && { quality: 'default', ...video };
+  return video ? { quality: 'default', ...video } : null;
 };
 
 /** first part of a file, through the same proxy the player uses */

@@ -1,231 +1,97 @@
 import './styles/AutomaticProviderSearchModal.css';
 
-import { faSearch } from '@fortawesome/free-solid-svg-icons';
-import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { FormEvent, useState } from 'react';
 import Store from 'electron-store';
-import { useEffect, useRef, useState } from 'react';
-import { Dots } from 'react-activity';
-import ReactDOM from 'react-dom';
 
-import {
-  searchAutomaticMatchInProvider,
-  searchInProvider as searchInProviderApi,
-} from '../../../modules/providers/api';
-import { ListAnimeData } from '../../../types/anilistAPITypes';
-import { getActiveSource } from '../../../modules/sourceOverride';
-import { Provider } from '../../tabs/Tab4';
-import { ModalPage, ModalPageShadow, ModalPageSizeableContent } from './Modal';
-import {
-  getProviderSearchMatch,
-  setProviderSearchMatch,
-} from '../../../modules/storeVariables';
 import { t } from '../../../modules/i18n';
+import { searchInProvider } from '../../../modules/providers/api';
+import { getActiveSource, Provider } from '../../../modules/sourceOverride';
+import { setProviderSearchMatch } from '../../../modules/storeVariables';
 import { getTitle } from '../../../modules/utils';
+import { ListAnimeData } from '../../../types/anilistAPITypes';
+import Dialog from './Dialog';
 
-const modalsRoot = document.getElementById('modals-root');
 const STORE = new Store();
 const SOURCE_DOWN = 'The source is not responding. Try again in a few minutes.';
 
+interface Result {
+  id: string;
+  title: string;
+  image?: string;
+}
+
+/** the anime was not found in its source: the viewer looks for it by another title */
 const AutomaticProviderSearchModal: React.FC<{
-  show: boolean;
-  listAnimeData?: ListAnimeData;
-  episode?: number;
+  listAnimeData: ListAnimeData;
+  /** the sites did not answer: they may well have it */
+  down: boolean;
   onClose: () => void;
   onPlay: (providerAnimeId: string) => void;
-}> = ({ show, listAnimeData, episode, onClose, onPlay }) => {
-  const provider = getActiveSource() as Provider;
+}> = ({ listAnimeData, down, onClose, onPlay }) => {
+  const [provider] = useState(() => getActiveSource() as Provider);
   const dubbed = STORE.get('dubbed') as boolean;
+  const animeId = listAnimeData.media.id!;
 
-  const modalRef = useRef<HTMLDivElement>(null);
+  const [title, setTitle] = useState(() => getTitle(listAnimeData.media));
+  /** undefined: still looking */
+  const [results, setResults] = useState<Result[] | undefined>([]);
+  const [message, setMessage] = useState(() => {
+    if (down) return SOURCE_DOWN;
+    return listAnimeData.media.status === 'RELEASING'
+      ? 'This anime is not in the sources yet. New releases can take a few days to be uploaded; you can also search for it by another title.'
+      : 'No source has this anime, or it is there under another title: you can search for it here.';
+  });
 
-  const [loading, setLoading] = useState<boolean>(false);
-  const [results, setResults] = useState<any[]>([]);
-  const [selectedTitle, setSelectedTitle] = useState('');
-  const [feedbackText, setFeedbackText] = useState('');
-
-  const handlePlayClick = (providerResult: any) => {
-    rememberChoice(providerResult);
-    onPlay(providerResult.id);
-    closeModal();
+  const search = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!results) return;
+    setResults(undefined);
+    setMessage('');
+    const found = await searchInProvider(title.trim()).catch(() => null);
+    setResults(found ?? []);
+    if (!found?.length) setMessage(found ? 'No results found.' : SOURCE_DOWN);
   };
 
-  /**
-   * when the user chooses a result,
-   * cache and remember the choice
-   *
-   * @param providerResult
-   */
-  const rememberChoice = (providerResult: any) => {
-    setProviderSearchMatch(
-      listAnimeData!.media.id!,
-      provider,
-      dubbed,
-      providerResult,
-    );
+  const choose = (result: Result) => {
+    setProviderSearchMatch(animeId, provider, dubbed, result);
+    onPlay(result.id);
   };
 
-  const closeModal = () => {
-    onClose();
-    setTimeout(() => {
-      setResults([]);
-      setSelectedTitle('');
-    }, 400);
-  };
+  return (
+    <Dialog title={t('Find it by its title')} onClose={onClose}>
+      <form className="with-button" onSubmit={search}>
+        <label className="field">
+          <span>{t('Title in the source')}</span>
+          <input
+            type="text"
+            className="input"
+            required
+            value={title}
+            onChange={(event) => setTitle(event.target.value)}
+          />
+        </label>
+        <button type="submit" className="button" disabled={!results}>
+          {t('Search')}
+        </button>
+      </form>
 
-  const handleInputKeydown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.keyCode === 229) return;
-    if (event.code === 'Enter' && !loading) searchInProvider();
-  };
-
-  const startAutomaticMatch = async (staticProvider?: any) => {
-    const cachedResult = getProviderSearchMatch(
-      listAnimeData!.media.id!,
-      staticProvider ?? provider,
-      dubbed,
-    );
-    if (cachedResult !== null) {
-      setResults([cachedResult]);
-      return;
-    }
-
-    setResults([]);
-    setFeedbackText('');
-    setLoading(true);
-
-    let providerResult: any = null;
-    let failed = false;
-    try {
-      providerResult = await searchAutomaticMatchInProvider(
-        listAnimeData!,
-        episode!,
-      );
-    } catch (error) {
-      console.log(error);
-      failed = true;
-    }
-    providerResult && setResults([providerResult]);
-
-    setLoading(false);
-    if (!providerResult) {
-      // usually a new episode the sites haven't uploaded yet: say so, and
-      // leave the title ready for a manual search
-      setFeedbackText(
-        failed
-          ? t(SOURCE_DOWN)
-          : t('This anime is not in the sources yet. New releases can take a few days to be uploaded; you can also search for it by another title.'),
-      );
-      setSelectedTitle(getTitle(listAnimeData!.media));
-    }
-  };
-
-  const searchInProvider = async () => {
-    setResults([]);
-    setFeedbackText('');
-    setLoading(true);
-
-    const providerResults = await searchInProviderApi(selectedTitle);
-    providerResults && setResults(providerResults);
-
-    setLoading(false);
-    if (!providerResults || providerResults.length === 0)
-      setFeedbackText(t(providerResults ? 'No results found.' : SOURCE_DOWN));
-  };
-
-  // modal is opened
-  useEffect(() => {
-    if (show) {
-      startAutomaticMatch();
-    }
-  }, [show]);
-
-  return ReactDOM.createPortal(
-    <>
-      <ModalPageShadow show={show} zIndex={21} />
-      <ModalPage
-        show={show}
-        modalRef={modalRef}
-        closeModal={closeModal}
-        zIndex={22}
-      >
-        <ModalPageSizeableContent
-          width={400}
-          closeModal={closeModal}
-          title={t("Select source")}
-        >
-          <div
-            className="automatic-provider-search-content"
-            onKeyDown={handleInputKeydown}
-          >
-            <span style={{ marginBottom: 5 }}>
-              {t("Auto-matches AniList titles to provider titles.")}
-              <br />
-              {t("If incorrect or missing, use the search bar.")}
-            </span>
-
-            <div className="search-container">
-              <input
-                type="text"
-                id="search-page-filter-title"
-                placeholder={t("Search manually by title...")}
-                value={selectedTitle}
-                onChange={(event: any) => setSelectedTitle(event.target.value)}
-              />
-
-              <button onClick={searchInProvider}>
-                <FontAwesomeIcon className="i" icon={faSearch} />
+      {!results && <div className="spinner" role="status" aria-label={t('Searching')} />}
+      {message && <p role="status">{t(message)}</p>}
+      {!!results?.length && (
+        <ul className="provider-results">
+          {results.map((result) => (
+            <li key={result.id}>
+              <button type="button" onClick={() => choose(result)}>
+                {result.image && (
+                  <img src={result.image} alt="" width={48} height={68} loading="lazy" />
+                )}
+                <span>{result.title}</span>
               </button>
-            </div>
-
-            {results.length === 0 && !loading && (
-              <span style={{ marginTop: 20 }}>{feedbackText}</span>
-            )}
-
-
-            {loading ? (
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'center',
-                  width: '100%',
-                }}
-              >
-                <Dots />
-              </div>
-            ) : (
-              results.length !== 0 && (
-                <div className="cards-group">
-                  {results.length !== 0 &&
-                    results?.map((result, index) => (
-                      <div
-                        key={index}
-                        className="card"
-                        onClick={() => {
-                          handlePlayClick(result);
-                        }}
-                      >
-                        {result?.image && (
-                          <img src={result?.image} alt="anime image" />
-                        )}
-                        <div className="right">
-                          <p>
-                            <strong>{t('Title: ')}</strong>
-                            {result?.title}
-                          </p>
-                          <p>
-                            <strong>{t('Id: ')}</strong>
-                            {result?.id}
-                          </p>
-                        </div>
-                      </div>
-                    ))}
-                </div>
-              )
-            )}
-          </div>
-        </ModalPageSizeableContent>
-      </ModalPage>
-    </>,
-    modalsRoot!,
+            </li>
+          ))}
+        </ul>
+      )}
+    </Dialog>
   );
 };
 
