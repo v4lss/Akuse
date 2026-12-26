@@ -4,21 +4,23 @@ import { RefObject, useEffect, useRef } from 'react';
 import { mediaPresence } from '../../../modules/presence';
 import { Media } from '../../../types/anilistGraphQLTypes';
 
-const EVENTS = ['playing', 'pause', 'waiting', 'seeked', 'ratechange'];
+const EVENTS = ['playing', 'pause', 'seeked', 'ratechange'];
 
 /** what is being watched, on the viewer's Discord */
 const usePresence = (
   videoRef: RefObject<HTMLVideoElement>,
   media: Media,
   episode: number,
-  episodeTitle?: string,
+  episodeTitle: string | undefined,
+  /** it stopped to load */
+  waiting: boolean,
 ) => {
   const send = () => {
     const video = videoRef.current;
     if (!video) return;
-    const { currentTime, duration, paused, playbackRate, readyState } = video;
+    const { currentTime, duration, paused, playbackRate } = video;
     // a video that has not loaded says that it is paused
-    const loading = !duration || (!paused && readyState <= video.HAVE_CURRENT_DATA);
+    const loading = !duration || (!paused && waiting);
     ipcRenderer.send(
       'update-presence',
       mediaPresence(media, episode, episodeTitle, {
@@ -32,7 +34,7 @@ const usePresence = (
   const sendRef = useRef(send);
   sendRef.current = send;
 
-  useEffect(send, [media.id, episode, episodeTitle]);
+  useEffect(send, [media.id, episode, episodeTitle, waiting]);
 
   useEffect(() => {
     const video = videoRef.current!;

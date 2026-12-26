@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import { t } from '../../../modules/i18n';
+import { OS } from '../../../modules/os';
 import {
   type EpisodeSource,
   qualityOf,
@@ -42,6 +43,8 @@ const usePlayback = (
     failed: string[];
   }>({ failed: [] });
   const stallsRef = useRef<number[]>([]);
+  /** second where it stopped, or where the last jump went */
+  const stoppedAt = useRef(0);
   const stallTimer = useRef<Timer>();
   const seekTimer = useRef<Timer>();
   const reopenedRef = useRef(false);
@@ -64,13 +67,29 @@ const usePlayback = (
     return servers.all;
   };
 
-  const watchForStall = (seconds = 10) => {
+  /**
+   * Acts if the video is still stopped in a while: `onTimeUpdate` calls it off.
+   * Linux needs some 10 s of video to start, and a server can take that long to
+   * give them.
+   */
+  const watchForStall = (seconds = OS.isLinux ? 15 : 10) => {
     clearTimeout(stallTimer.current);
-    stallTimer.current = setTimeout(() => {
+    stallTimer.current = setTimeout(async () => {
       const video = videoRef.current;
       // paused by the viewer: leave it alone
       if (!video || (video.paused && video.readyState > 0)) return;
-      if (video.readyState <= video.HAVE_CURRENT_DATA) switchServer(true);
+      const { buffered, currentTime } = video;
+      // loaded and still stopped: the engine of Linux gets stuck at times, and
+      // opening the file again is enough. The ranges it gives are an estimate
+      const stuck =
+        !hlsRef.current &&
+        buffered.length > 0 &&
+        buffered.end(buffered.length - 1) > currentTime + 20;
+      if (stuck && !reopenedRef.current) reopen();
+      else if (await switchServer(true)) return;
+      // it may have gone on while the other servers were looked for
+      else if (stuck && video.currentTime === currentTime) reopen();
+      else watchForStall();
     }, seconds * 1000);
   };
 
@@ -252,27 +271,43 @@ const usePlayback = (
     // paused while it was loading: `playing` does not come
     onCanPlay: () => setWaiting(false),
     onPlaying: () => {
-      clearTimeout(stallTimer.current);
+      const now = Date.now();
+      // the engine of Linux often stops for an instant: that is not a stall
+      stallsRef.current = stallsRef.current.filter((time) => now - time > 1000);
+      watchForStall();
       setReady(true);
       setWaiting(false);
     },
-    onWaiting: () => {
+    // on Linux the other events are not enough: it can stay still after saying
+    // that it plays, and play while it says that nothing is loaded
+    onTimeUpdate: () => {
+      const { currentTime, seeking } = videoRef.current!;
+      if (seeking || currentTime < stoppedAt.current + 0.5) return;
+      clearTimeout(stallTimer.current);
+      setWaiting(false);
+    },
+    onWaiting: async () => {
+      const { currentTime, seeking } = videoRef.current!;
+      // Linux also stops to load after each jump: the server is not failing
+      const jumped = OS.isLinux && currentTime < stoppedAt.current + 1;
+      stoppedAt.current = currentTime;
       setWaiting(true);
-      if (videoRef.current?.seeking) {
-        watchForStall();
-        return;
-      }
+      watchForStall();
+      if (seeking || jumped) return;
       const now = Date.now();
       stallsRef.current = stallsRef.current
         .filter((time) => now - time < 120000)
         .concat(now);
       // it keeps stopping, even if it comes back each time
-      if (stallsRef.current.length >= 4) switchServer(true);
-      else watchForStall();
+      if (stallsRef.current.length >= 4 && !(await switchServer(true)))
+        watchForStall();
     },
     onSeeking: () => {
-      // once per jump: if it is still slow, watchForStall changes the server
-      if (reopenedRef.current) return;
+      stoppedAt.current = videoRef.current!.currentTime;
+      watchForStall();
+      // Linux opens a connection for each jump: opening the file is slower.
+      // Once per jump: if it is still slow, watchForStall changes the server
+      if (OS.isLinux || reopenedRef.current) return;
       const another = !!seekTimer.current;
       clearTimeout(seekTimer.current);
       seekTimer.current = setTimeout(
@@ -287,7 +322,8 @@ const usePlayback = (
       clearTimeout(seekTimer.current);
       seekTimer.current = undefined;
       reopenedRef.current = false;
-      setWaiting(false);
+      const { readyState, HAVE_CURRENT_DATA } = videoRef.current!;
+      if (readyState > HAVE_CURRENT_DATA) setWaiting(false);
     },
   };
 

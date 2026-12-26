@@ -109,7 +109,7 @@ const VideoPlayer: React.FC<{
   );
   const { videoRef, events, ready, waiting, failed, play, getQualities } =
     usePlayback(source, startAt);
-  usePresence(videoRef, media, episode, episodeTitle);
+  usePresence(videoRef, media, episode, episodeTitle, waiting);
 
   // what was watched
   const save = (notify = false) => {
@@ -433,7 +433,10 @@ const VideoPlayer: React.FC<{
           events.onSeeked();
           save();
         }}
-        onTimeUpdate={handleTime}
+        onTimeUpdate={() => {
+          events.onTimeUpdate();
+          handleTime();
+        }}
         onEnded={() => {
           if (onNext && STORE.get('autoplay_next') !== false) goTo(onNext);
           else wake();
