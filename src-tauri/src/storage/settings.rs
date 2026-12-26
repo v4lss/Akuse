@@ -78,7 +78,17 @@ impl Settings {
     }
 }
 
-pub fn serve<R: Runtime>(ctx: UriSchemeContext<'_, R>, _request: http::Request<Vec<u8>>) -> http::Response<Vec<u8>> {
+/// a page shown inside the app (YouTube's player, for the songs, and what it
+/// shows in turn): what the viewer has watched is not for it
+fn is_embedded(headers: &http::HeaderMap) -> bool {
+    let origin = headers.get("Origin").and_then(|origin| origin.to_str().ok());
+    origin.is_some_and(|origin| origin.starts_with("https:") || origin == "null")
+}
+
+pub fn serve<R: Runtime>(ctx: UriSchemeContext<'_, R>, request: http::Request<Vec<u8>>) -> http::Response<Vec<u8>> {
+    if is_embedded(request.headers()) {
+        return http::Response::builder().status(403).body(vec![]).unwrap();
+    }
     let settings = ctx.app_handle().state::<Settings>();
     let json = serde_json::to_vec(&*settings.data.lock().unwrap()).unwrap_or_else(|_| b"{}".to_vec());
     http::Response::builder()
@@ -104,4 +114,26 @@ pub fn store_delete(settings: State<'_, Settings>, key: String) {
 pub fn store_clear(settings: State<'_, Settings>) {
     settings.data.lock().unwrap().clear();
     settings.changed();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_app_reads_them() {
+        let embedded = |origin: Option<&str>| {
+            let mut headers = http::HeaderMap::new();
+            if let Some(origin) = origin {
+                headers.insert("Origin", origin.parse().unwrap());
+            }
+            is_embedded(&headers)
+        };
+        for app in [None, Some("http://tauri.localhost"), Some("tauri://localhost"), Some("http://localhost:1212")] {
+            assert!(!embedded(app), "{app:?}");
+        }
+        for page in ["https://www.youtube-nocookie.com", "null"] {
+            assert!(embedded(Some(page)), "{page}");
+        }
+    }
 }

@@ -27,7 +27,7 @@ fn is_app_url(url: &tauri::Url) -> bool {
 
 /// the links inside YouTube's player open in the browser
 fn open_youtube(app: &tauri::AppHandle, url: &tauri::Url) {
-    if url.host_str() == Some("www.youtube.com") {
+    if url.scheme() == "https" && url.host_str() == Some("www.youtube.com") {
         let _ = app.opener().open_url(url.as_str(), None::<&str>);
     }
 }

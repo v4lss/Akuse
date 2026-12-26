@@ -3,13 +3,13 @@
  * Loaded at startup from Rust (akstore scheme, sync request); each change
  * goes to Rust as one key (`store_set`), not the whole file.
  */
-import { invoke } from '@tauri-apps/api/core';
+import { convertFileSrc, invoke } from '@tauri-apps/api/core';
 
 const loadInitial = (): Record<string, any> => {
   try {
     const request = new XMLHttpRequest();
-    // custom schemes are served as http://<scheme>.localhost on Windows
-    request.open('GET', 'http://akstore.localhost/', false);
+    // http://akstore.localhost on Windows and Android, akstore://localhost on Linux
+    request.open('GET', convertFileSrc('', 'akstore'), false);
     request.send();
     return JSON.parse(request.responseText) ?? {};
   } catch (error) {
