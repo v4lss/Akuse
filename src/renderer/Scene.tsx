@@ -21,6 +21,22 @@ export const useScene = (...pictures: (string | null | undefined)[]) => {
   }, [found]);
 };
 
+/**
+ * A blur for the engine of the app on Linux (WebKit), which has no filters in
+ * a canvas: the average of copies a pixel apart, along one side and the other.
+ */
+const soften = (context: CanvasRenderingContext2D) => {
+  for (const [x, y] of [[1, 0], [0, 1], [1, 0], [0, 1]]) {
+    const copy = context.canvas.cloneNode() as HTMLCanvasElement;
+    copy.getContext('2d')?.drawImage(context.canvas, 0, 0);
+    for (let i = -3; i <= 3; i += 1) {
+      // each copy ends up weighing the same
+      context.globalAlpha = 1 / (i + 4);
+      context.drawImage(copy, x * i, y * i);
+    }
+  }
+};
+
 const Layer: React.FC<{ image: HTMLImageElement }> = ({ image }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { naturalWidth, naturalHeight } = image;
@@ -35,8 +51,10 @@ const Layer: React.FC<{ image: HTMLImageElement }> = ({ image }) => {
     // a bit larger than the canvas: the blur fades the edges of what it draws
     const scale = 1.15 * Math.max(width / naturalWidth, height / naturalHeight);
     const [w, h] = [naturalWidth * scale, naturalHeight * scale];
+    const filters = 'filter' in context;
     context.filter = 'blur(2.5px)';
     context.drawImage(image, (width - w) / 2, (height - h) / 4, w, h);
+    if (!filters) soften(context);
   }, []);
 
   return (
