@@ -4,12 +4,12 @@
 </p>
 
 <p align="center">
-  <strong>Ad-free anime streaming desktop app, with Latin American Spanish dub, Spanish subtitles and more.</strong>
+  <strong>Ad-free anime streaming app for Windows and Linux, with Latin American Spanish dub and Spanish subtitles.</strong>
 </p>
 
 <p align="center">
-    <img alt="license" src="https://img.shields.io/github/license/v4lss/Akuse?style=for-the-badge&labelColor=1a1d24">
-    <img alt="release" src="https://img.shields.io/github/v/release/v4lss/Akuse?style=for-the-badge&labelColor=1a1d24">
+    <img alt="license" src="https://img.shields.io/github/license/v4lss/Akuse?style=for-the-badge&labelColor=0b0b0d&color=ff5560">
+    <img alt="release" src="https://img.shields.io/github/v/release/v4lss/Akuse?style=for-the-badge&labelColor=0b0b0d&color=ff5560">
 </p>
 
 <img alt="The start page: the art of the chosen anime fills the window, with what you are watching under it" src="./assets/screenshot.jpg">
@@ -31,8 +31,11 @@ Coming from the old Electron version? Install the new one over it: the installer
 - **Latin American Spanish** when there is a dub, and Spanish subtitles when there isn't. You can choose the audio of each anime on its page.
 - **Latino** tag on anime available in Latino.
 - **Several sites for each audio:** when one fails, another one goes on with the episode. Settings checks which of them answer and turns off any of them.
+- **Its own design:** each page is built around the art of its anime, and the start page goes on with what you were watching.
 - App in **Spanish or English** (Settings), with Spanish synopses and episode descriptions.
-- **Catalog** with genres and filters, weekly release **calendar** and a search bar on every page.
+- **Catalog** with genres and filters, weekly **schedule** of new episodes and a search bar on every page.
+- **My list:** what you are watching, planning to watch and have completed, with the episode you are on.
+- **Only anime from Japan:** Chinese animation is left out when you browse or search.
 - **Songs** play their official video from YouTube.
 - **Discord** status shows the anime and episode you are watching, with its progress.
 - Built with **Tauri and Rust** instead of Electron: the installer is about 3 MB.
@@ -42,9 +45,9 @@ Coming from the old Electron version? Install the new one over it: the installer
 
 ## Accounts
 
-1. Click **Log-In**, then **I don't have an account**, and fill in a name, email and password.
+1. In **Profile**, click **Log-In**, then **I don't have an account**, and fill in a name, email and password.
 2. Open the email from Akuse and press **Confirm account**.
-3. Log in. Your list is saved to your account and follows you to any PC.
+3. Log in. Your list is saved to your account and follows you to any device.
 
 Forgot your password? Click **I forgot my password** and Akuse emails you a code.
 
@@ -86,7 +89,7 @@ The second command asks for a new password, and the last one for that same passw
 
 ## Shortcuts
 
-- **Player:** Space (pause), ← / → (5 s, or what you choose in Settings), ↑ / ↓ (volume), F or F11 (fullscreen), M (mute), P / N (previous / next episode), Esc (back).
+- **Player:** Space or K (pause), ← / → (5 s, or what you choose in Settings), ↑ / ↓ (volume), F or F11 (fullscreen), M (mute), P / N (previous / next episode), Esc (back).
 
 ## Disclaimer
 
