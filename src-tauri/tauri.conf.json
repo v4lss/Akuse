@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "akuse",
-  "version": "1.10.7",
+  "version": "1.11.0",
   "identifier": "com.v4lss.akuse",
   "build": {
     "frontendDist": "../release/tauri-dist",
@@ -35,7 +35,7 @@
       "nsis"
     ],
     "publisher": "v4lss",
-    "shortDescription": "Anime streaming client for PC",
+    "shortDescription": "Ad-free anime streaming with Latin American Spanish dub and Spanish subtitles",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

@@ -1,7 +1,7 @@
 [package]
 name = "akuse"
-version = "1.10.7"
-description = "Anime streaming client for PC"
+version = "1.11.0"
+description = "Ad-free anime streaming with Latin American Spanish dub and Spanish subtitles"
 authors = ["v4lss"]
 license = "GPL-3.0-or-later"
 repository = "https://github.com/v4lss/Akuse"
