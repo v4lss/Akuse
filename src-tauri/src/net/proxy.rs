@@ -109,5 +109,10 @@ fn handle(client: &reqwest::blocking::Client, path: &str, request: Request) {
         .and_then(|v| v.to_str().ok()?.strip_prefix("bytes ")?.split('-').next()?.parse().ok())
         .unwrap_or(0);
     let body = mega::decrypt(&target, start, response);
-    let _ = request.respond(Response::new(StatusCode(status), out_headers, body, length, None));
+    let response = Response::new(StatusCode(status), out_headers, body, length, None);
+    // without its size, the engine of Linux takes a video for a live one: it
+    // has no duration and nobody can jump in it
+    #[cfg(target_os = "linux")]
+    let response = response.with_chunked_threshold(usize::MAX);
+    let _ = request.respond(response);
 }
