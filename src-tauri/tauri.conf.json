@@ -54,6 +54,28 @@
         "uninstallerIcon": "icons/icon.ico",
         "installerHooks": "windows/hooks.nsh"
       }
+    },
+    "linux": {
+      "appimage": {
+        "bundleMediaFramework": true
+      },
+      "deb": {
+        "depends": [
+          "gstreamer1.0-plugins-good",
+          "gstreamer1.0-plugins-bad",
+          "gstreamer1.0-libav"
+        ]
+      },
+      "rpm": {
+        "recommends": [
+          "gstreamer1-plugins-bad-free",
+          "gstreamer1-plugin-openh264",
+          "gstreamer1-plugin-libav",
+          "gstreamer-plugins-good",
+          "gstreamer-plugins-bad",
+          "gstreamer-plugins-libav"
+        ]
+      }
     }
   }
 }

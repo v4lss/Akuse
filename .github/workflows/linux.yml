@@ -23,11 +23,14 @@ jobs:
         with:
           ref: ${{ github.event.release.tag_name || 'main' }}
 
+      # the last ones play the videos: the AppImage takes them in
       - name: System libraries
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
-            librsvg2-dev libxdo-dev libssl-dev patchelf file rpm
+            librsvg2-dev libxdo-dev libssl-dev patchelf file rpm \
+            gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-libav \
+            gstreamer1.0-gl gstreamer1.0-pulseaudio
 
       - uses: actions/setup-node@v4
         with:
