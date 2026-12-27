@@ -3,9 +3,9 @@ import './styles/MainNavbar.css';
 import {
   faBookmark,
   faCalendarDays,
+  faClapperboard,
   faGear,
   faHouse,
-  faTableCells,
   faUser,
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -44,7 +44,8 @@ const MainNavbar: React.FC<{ avatar?: string }> = ({ avatar }) => (
           <FontAwesomeIcon icon={faHouse} aria-hidden="true" />
         </NavLink>
         <NavLink to="/catalog" text={t('Catalog')}>
-          <FontAwesomeIcon icon={faTableCells} aria-hidden="true" />
+          {/* filled like the others; a grid looked the same as the calendar */}
+          <FontAwesomeIcon icon={faClapperboard} aria-hidden="true" />
         </NavLink>
         <NavLink to="/library" text={t('My list')}>
           {/* the mark of the covers that are in it */}

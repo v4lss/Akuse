@@ -53,8 +53,9 @@
     flex: none;
     flex-wrap: nowrap;
     width: 100vw;
-    margin-inline: calc(-1 * var(--left));
-    padding-inline: var(--left);
+    /* 6px: room for the focus ring */
+    margin: -6px calc(-1 * var(--left));
+    padding: 6px var(--left);
     overflow-x: auto;
     scrollbar-width: none;
   }

@@ -98,6 +98,11 @@
   border-color: var(--color-warning);
 }
 
+/* a number is typed: without the arrows of the browser */
+.input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
 .select {
   width: auto;
   padding-right: 42px;
