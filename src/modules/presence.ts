@@ -34,25 +34,37 @@ export const idlePresence = () => ({
   buttons: buttons(),
 });
 
-/** undefined: it is not for everyone to see */
+/** adult anime goes without its names, cover and link: anyone can see the card */
 export const mediaPresence = (
   media: Media,
   episode: number,
-  episodeTitle: string | undefined,
-  { state, time, duration, rate }: Playback,
+  episodeTitle?: string,
+  { state, time, duration, rate }: Playback = {
+    state: 'loading',
+    time: 0,
+    duration: 0,
+    rate: 1,
+  },
 ) => {
-  if (media.isAdult) return undefined;
   const start = Date.now() - (time / rate) * 1000;
   return {
     kind: media.format === 'MUSIC' ? 'listening' : 'watching',
-    details: fit(getTitle(media)),
+    ...(media.isAdult
+      ? { details: t('An anime'), largeImageKey: 'icon' }
+      : {
+          details: fit(getTitle(media)),
+          largeImageKey:
+            media.coverImage?.extraLarge ?? media.coverImage?.large ?? 'icon',
+          smallImageKey: 'icon',
+          url: media.siteUrl,
+        }),
     state: fit(
       [
         state === 'paused' && t('Paused ({time})', { time: formatTime(time) }),
         isSingle(media)
           ? getParsedFormat(media.format)
           : t('Episode {n}', { n: episode }),
-        episodeTitle,
+        !media.isAdult && episodeTitle,
       ]
         .filter(Boolean)
         .join(' · '),
@@ -62,10 +74,6 @@ export const mediaPresence = (
       startTimestamp: start,
       endTimestamp: start + (duration / rate) * 1000,
     }),
-    largeImageKey:
-      media.coverImage?.extraLarge ?? media.coverImage?.large ?? 'icon',
-    smallImageKey: 'icon',
-    url: media.siteUrl,
     buttons: buttons(),
   };
 };

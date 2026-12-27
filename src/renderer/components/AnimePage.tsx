@@ -63,6 +63,7 @@ import ListStatus from './ListStatus';
 import PageHead from './PageHead';
 import AutomaticProviderSearchModal from './modals/AutomaticProviderSearchModal';
 import SongPlayer from './player/SongPlayer';
+import { useBrowserSong } from './player/usePresence';
 import VideoPlayer from './player/VideoPlayer';
 import Row from './Row';
 
@@ -169,6 +170,7 @@ const AnimePage: React.FC<{
   // a song's video is on YouTube: there is no dub to look for, nor sources
   const song = media.format === 'MUSIC';
   const video = song ? getVideoId(media) : undefined;
+  const showBrowserSong = useBrowserSong(media, active);
   useScene(
     ...(fanart === undefined
       ? []
@@ -289,6 +291,7 @@ const AnimePage: React.FC<{
           search_query: media.title?.romaji ?? getTitle(media),
         })}`,
       );
+      showBrowserSong();
       return;
     }
     requestRef.current += 1;

@@ -1,5 +1,5 @@
 import { ipcRenderer } from 'electron';
-import { RefObject, useEffect, useRef } from 'react';
+import { RefObject, useEffect, useRef, useState } from 'react';
 
 import { mediaPresence } from '../../../modules/presence';
 import { Media } from '../../../types/anilistGraphQLTypes';
@@ -45,6 +45,26 @@ const usePresence = (
       ipcRenderer.send('update-presence');
     };
   }, []);
+};
+
+/** a song heard in the browser: Discord shows it until the viewer is back in akuse */
+export const useBrowserSong = (media: Media, active: boolean) => {
+  const [open, setOpen] = useState(false);
+  const shown = open && active;
+
+  useEffect(() => {
+    if (!shown) return undefined;
+    const back = () => setOpen(false);
+    window.addEventListener('focus', back);
+    ipcRenderer.send('update-presence', mediaPresence(media, 1));
+    return () => {
+      back();
+      window.removeEventListener('focus', back);
+      ipcRenderer.send('update-presence');
+    };
+  }, [shown]);
+
+  return () => setOpen(true);
 };
 
 export default usePresence;

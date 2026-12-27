@@ -46,8 +46,22 @@ test('a movie and a song have no episodes', () => {
   expect(show({ format: 'MUSIC' })).toMatchObject({ kind: 'listening', state: 'Música' });
 });
 
-test('adult anime is never shown', () => {
-  expect(show({ isAdult: true })).toBeUndefined();
+test('adult anime is shown without saying which one', () => {
+  const adult = {
+    isAdult: true,
+    title: { english: 'Its name' },
+    coverImage: { large: 'https://example.com/its-cover.jpg' },
+    siteUrl: 'https://anilist.co/anime/1',
+  };
+  const card = show(adult, {}, 'Its episode');
+  expect(card).toMatchObject({
+    kind: 'watching',
+    details: 'Un anime',
+    state: 'Episodio 5',
+    startTimestamp: NOW - 600_000,
+    largeImageKey: 'icon',
+  });
+  expect(JSON.stringify(card)).not.toMatch(/its|anilist/i);
 });
 
 test('texts of a length that Discord takes', () => {

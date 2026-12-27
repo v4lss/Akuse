@@ -33,6 +33,8 @@ const SongPlayer: React.FC<{
   useEffect(() => {
     backRef.current!.focus();
     window.android?.player(true, true);
+    // YouTube's player can take seconds to answer
+    ipcRenderer.send('update-presence', mediaPresence(media, 1));
 
     let [time, duration, rate] = [0, 0, 1];
     let counted = false;

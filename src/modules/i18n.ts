@@ -218,6 +218,7 @@ const ES: Record<string, string> = {
     'El episodio {n} no tiene doblaje latino: se reproduce subtitulado.',
   // Discord status
   'Choosing what to watch': 'Eligiendo qué ver',
+  'An anime': 'Un anime',
   'Paused ({time})': 'En pausa ({time})',
   'Download Akuse': 'Descargar Akuse',
   'On a trip with the Survey Corps.': 'De expedición con la Legión de Reconocimiento.',
@@ -246,11 +247,11 @@ const ES: Record<string, string> = {
   'Version {version} is out': 'Ya salió la versión {version}',
   'When the download ends, akuse closes to install it and opens again.':
     'Cuando termine la descarga, akuse se cierra para instalarla y se vuelve a abrir.',
+  'When the download ends, Android asks you to confirm. The first time, it also asks you to let akuse install apps.':
+    'Cuando termine la descarga, Android te pide confirmar. La primera vez también te pide permitir que akuse instale apps.',
   'It is downloaded from the akuse page, which opens in your browser.': 'Se descarga desde la página de akuse, que se abre en tu navegador.',
   Download: 'Descargar',
   Downloading: 'Descargando',
-  'When the download ends, Android asks you to confirm. The first time, it also asks you to let akuse install apps.':
-    'Cuando termine la descarga, Android te pide confirmar. La primera vez también te pide permitir que akuse instale apps.',
   '{done} of {total} MB': '{done} de {total} MB',
   'The update could not be downloaded. Check your connection and try again.':
     'No se pudo descargar la actualización. Revisa tu conexión e inténtalo de nuevo.',

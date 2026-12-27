@@ -39,7 +39,7 @@ Coming from the old Electron version? Install the new one over it: the installer
 - **My list:** what you are watching, planning to watch and have completed, with the episode you are on.
 - **Only anime from Japan:** Chinese animation is left out when you browse or search.
 - **Songs** play their official video from YouTube.
-- **Discord** status shows the anime and episode you are watching, with its progress (Windows and Linux).
+- **Discord** status shows the anime and episode you are watching, or the song you are playing, with its progress (Windows and Linux). Adult anime appear only as "An anime".
 - Built with **Tauri and Rust** instead of Electron: the installer is about 3 MB.
 - **Akuse accounts:** sign up with your email, and your list, progress and scores are saved to your account. No AniList account needed.
 - **Profile:** your favourites, the hours you have watched, your genres and your best scores.
