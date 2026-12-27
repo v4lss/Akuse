@@ -4,7 +4,7 @@
 </p>
 
 <p align="center">
-  <strong>Ad-free anime streaming app for Windows and Linux, with Latin American Spanish dub and Spanish subtitles.</strong>
+  <strong>Ad-free anime streaming app for Windows, Linux and Android, with Latin American Spanish dub and Spanish subtitles.</strong>
 </p>
 
 <p align="center">
@@ -24,6 +24,8 @@ The installer is not signed yet, so Windows may show "Windows protected your PC"
 
 Linux: from the same page, download the `.AppImage` (any distribution, make it executable and open it), the `.deb` (Ubuntu, Debian, Mint) or the `.rpm` (Fedora, openSUSE). When a new version is out, the app opens this page to download it.
 
+Android: from the same page, download `akuse_<version>_android.apk` on your phone and open it. The first time, Android asks you to allow installs from your browser. New versions are downloaded from this page too, and install over the old one. If the app stays black, update Chrome and Android System WebView from the Play Store.
+
 Coming from the old Electron version? Install the new one over it: the installer removes the old app and keeps your settings.
 
 ## What's new compared to akuse
@@ -37,7 +39,7 @@ Coming from the old Electron version? Install the new one over it: the installer
 - **My list:** what you are watching, planning to watch and have completed, with the episode you are on.
 - **Only anime from Japan:** Chinese animation is left out when you browse or search.
 - **Songs** play their official video from YouTube.
-- **Discord** status shows the anime and episode you are watching, with its progress.
+- **Discord** status shows the anime and episode you are watching, with its progress (Windows and Linux).
 - Built with **Tauri and Rust** instead of Electron: the installer is about 3 MB.
 - **Akuse accounts:** sign up with your email, and your list, progress and scores are saved to your account. No AniList account needed.
 - **Profile:** your favourites, the hours you have watched, your genres and your best scores.
