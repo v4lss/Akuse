@@ -1,11 +1,11 @@
-#[cfg(desktop)]
 mod integrations;
 mod net;
 mod scraping;
 mod storage;
 
 #[cfg(desktop)]
-use integrations::{discord, updater};
+use integrations::discord;
+use integrations::updater;
 use net::{http, mega, proxy};
 use storage::settings::{self, Settings};
 
@@ -55,7 +55,6 @@ pub fn run() {
             proxy::proxy_base,
             #[cfg(desktop)]
             discord::set_presence,
-            #[cfg(desktop)]
             updater::install_update
         ])
         .setup(|app| {

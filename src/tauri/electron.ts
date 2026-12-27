@@ -38,6 +38,8 @@ const setPresence = (activity: object = idlePresence()) => {
 
 /* Updates: newest GitHub release vs this version */
 let installerUrl: string | null = null;
+/** how its name ends in the release */
+const INSTALLER = OS.isAndroid ? '_android.apk' : '_x64-setup.exe';
 
 const isNewer = (latest: string, current: string) => {
   const a = latest.replace(/^v/, '').split('.').map(Number);
@@ -51,7 +53,7 @@ const isNewer = (latest: string, current: string) => {
 const latestRelease = async () => {
   try {
     const { data } = await axios.get(LATEST_RELEASE_API, { timeout: 15000 });
-    const installer = data.assets?.find((asset: any) => /-setup\.exe$/i.test(asset.name));
+    const installer = data.assets?.find((asset: any) => asset.name.endsWith(INSTALLER));
     return { tag: String(data.tag_name), notes: data.body ?? '', installer: installer?.browser_download_url };
   } catch (error) {
     // the API answers 60 requests an hour per address: the releases page
@@ -63,8 +65,8 @@ const latestRelease = async () => {
     return {
       tag,
       notes: '',
-      // the name the build gives the installer (scripts/latest-yml.mjs too)
-      installer: `https://github.com/v4lss/Akuse/releases/download/${tag}/akuse_${version}_x64-setup.exe`,
+      // the name the build gives it (also in scripts/latest-yml.mjs and android.yml)
+      installer: `https://github.com/v4lss/Akuse/releases/download/${tag}/akuse_${version}${INSTALLER}`,
     };
   }
 };
@@ -84,9 +86,18 @@ const checkForUpdates = async (): Promise<boolean> => {
   return true;
 };
 
-/** the installer is for Windows, and closes akuse; the rest get theirs from the releases page */
-const downloadUpdate = () =>
-  OS.isWindows ? invoke('install_update', { url: installerUrl }) : openUrl(RELEASES_URL);
+/** Windows closes akuse to install it, Android asks the person before; the rest
+    get theirs from the releases page */
+const downloadUpdate = async () => {
+  if (!OS.isWindows && !OS.isAndroid) return openUrl(RELEASES_URL);
+  await invoke('install_update', { url: installerUrl });
+  // Android opens nothing for an app that is not on screen
+  if (document.hidden)
+    await new Promise((resolve) => {
+      document.addEventListener('visibilitychange', resolve, { once: true });
+    });
+  window.android?.install();
+};
 
 const handlers: Record<string, (...args: any[]) => void> = {
   'open-sponsor-url': () => openUrl(SPONSOR_URL),

@@ -247,6 +247,8 @@ const ES: Record<string, string> = {
   'It is downloaded from the akuse page, which opens in your browser.': 'Se descarga desde la página de akuse, que se abre en tu navegador.',
   Download: 'Descargar',
   Downloading: 'Descargando',
+  'When the download ends, Android asks you to confirm. The first time, it also asks you to let akuse install apps.':
+    'Cuando termine la descarga, Android te pide confirmar. La primera vez también te pide permitir que akuse instale apps.',
   '{done} of {total} MB': '{done} de {total} MB',
   'The update could not be downloaded. Check your connection and try again.':
     'No se pudo descargar la actualización. Revisa tu conexión e inténtalo de nuevo.',

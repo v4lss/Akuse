@@ -10,12 +10,14 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
+import androidx.core.content.FileProvider
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsCompat.Type
 import androidx.core.view.WindowInsetsControllerCompat
+import java.io.File
 
 class MainActivity : TauriActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
@@ -73,6 +75,18 @@ class MainActivity : TauriActivity() {
         val file = result?.data?.data ?: return@launchActivityForResult
         contentResolver.openOutputStream(file)?.use { it.write(text.toByteArray()) }
       }
+    }
+
+    /** the version that updater.rs left in the cache; Android asks before installing it */
+    @JavascriptInterface
+    fun install() = runOnUiThread {
+      val update = File(cacheDir, "update.apk")
+      val shared = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", update)
+      startActivity(
+        Intent(Intent.ACTION_VIEW)
+          .setDataAndType(shared, "application/vnd.android.package-archive")
+          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      )
     }
   }
 }

@@ -16,6 +16,7 @@ declare global {
     android?: {
       player(open: boolean, playing: boolean): void;
       save(name: string, text: string): void;
+      install(): void;
     };
   }
 }

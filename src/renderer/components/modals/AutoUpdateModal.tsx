@@ -11,6 +11,14 @@ import Dialog from './Dialog';
 
 const megabytes = (bytes: number) => Math.round(bytes / 1024 / 1024);
 
+const whatFollows = () => {
+  if (OS.isWindows)
+    return 'When the download ends, akuse closes to install it and opens again.';
+  if (OS.isAndroid)
+    return 'When the download ends, Android asks you to confirm. The first time, it also asks you to let akuse install apps.';
+  return 'It is downloaded from the akuse page, which opens in your browser.';
+};
+
 /** opens by itself when there is a new version */
 const AutoUpdateModal = () => {
   const [update, setUpdate] = useState<{ version: string; notes: NotesSection[] }>();
@@ -37,7 +45,7 @@ const AutoUpdateModal = () => {
   const close = () => setUpdate(undefined);
 
   const start = async () => {
-    if (OS.isWindows) setDownload({ percent: 0, total: 0 });
+    if (OS.isWindows || OS.isAndroid) setDownload({ percent: 0, total: 0 });
     try {
       await ipcRenderer.invoke('download-update');
       close();
@@ -52,13 +60,7 @@ const AutoUpdateModal = () => {
 
   return (
     <Dialog title={t('Version {version} is out', { version })} onClose={close}>
-      <p>
-        {t(
-          OS.isWindows
-            ? 'When the download ends, akuse closes to install it and opens again.'
-            : 'It is downloaded from the akuse page, which opens in your browser.',
-        )}
-      </p>
+      <p>{t(whatFollows())}</p>
 
       {notes.length > 0 && (
         <div

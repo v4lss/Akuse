@@ -1,9 +1,11 @@
-//! Downloads the installer of a newer release, runs it and closes the app.
+//! Downloads the installer of a newer release, runs it and closes the app. On
+//! Android it only downloads: the page opens the APK (`install` in MainActivity.kt).
 use serde::Serialize;
 use std::io::{Read, Write};
-use tauri::{AppHandle, Emitter};
+use tauri::{AppHandle, Emitter, Manager};
 
 const RELEASES: &str = "https://github.com/v4lss/Akuse/releases/download/";
+const INSTALLER: &str = if cfg!(mobile) { ".apk" } else { ".exe" };
 
 #[derive(Clone, Serialize)]
 struct Progress {
@@ -18,6 +20,9 @@ pub async fn install_update(app: AppHandle, url: String) -> Result<(), String> {
     let path = tauri::async_runtime::spawn_blocking(move || download(&app, &url))
         .await
         .map_err(|e| e.to_string())??;
+    if cfg!(mobile) {
+        return Ok(());
+    }
     // /UPDATE replaces the files without uninstalling, /P shows only a
     // progress bar, /R opens Akuse again when it ends
     std::process::Command::new(path)
@@ -31,7 +36,7 @@ pub async fn install_update(app: AppHandle, url: String) -> Result<(), String> {
 /// `..`, which could otherwise lead to another repository
 fn release_url(url: &str) -> Option<String> {
     let url = reqwest::Url::parse(url).ok()?;
-    (url.as_str().starts_with(RELEASES) && url.path().ends_with(".exe")).then(|| url.into())
+    (url.as_str().starts_with(RELEASES) && url.path().ends_with(INSTALLER)).then(|| url.into())
 }
 
 fn download(app: &AppHandle, url: &str) -> Result<std::path::PathBuf, String> {
@@ -39,7 +44,12 @@ fn download(app: &AppHandle, url: &str) -> Result<std::path::PathBuf, String> {
         .and_then(|r| r.error_for_status())
         .map_err(|e| e.to_string())?;
     let total = response.content_length().unwrap_or(0);
-    let path = std::env::temp_dir().join("akuse-setup.exe");
+    let path = if cfg!(mobile) {
+        // MainActivity.kt opens it by this name
+        app.path().app_cache_dir().map_err(|e| e.to_string())?.join("update.apk")
+    } else {
+        std::env::temp_dir().join("akuse-setup.exe")
+    };
     let mut file = std::fs::File::create(&path).map_err(|e| e.to_string())?;
 
     let (mut transferred, mut last_percent) = (0u64, -1.0);
