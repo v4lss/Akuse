@@ -30,7 +30,7 @@ dependencies = [
 
 [[package]]
 name = "akuse"
-version = "1.11.0"
+version = "1.11.1"
 dependencies = [
  "aes",
  "base64 0.22.1",
