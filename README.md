@@ -24,7 +24,7 @@ The installer is not signed yet, so Windows may show "Windows protected your PC"
 
 Linux: from the same page, download the `.AppImage` (any distribution, make it executable and open it), the `.deb` (Ubuntu, Debian, Mint) or the `.rpm` (Fedora, openSUSE). When a new version is out, the app opens this page to download it.
 
-Android: from the same page, download `akuse_<version>_android.apk` on your phone and open it. The first time, Android asks you to allow installs from your browser. When a new version is out, the app downloads it and Android asks you to confirm; the first time, it also asks you to allow installs from akuse. If the app stays black, update Chrome and Android System WebView from the Play Store.
+Android 9 or newer: from the same page, download `akuse_<version>_android.apk` on your phone and open it. The first time, Android asks you to allow installs from your browser. When a new version is out, the app downloads it and Android asks you to confirm; the first time, it also asks you to allow installs from akuse. akuse shows its pages with Chrome or Android System WebView: when that one is too old, the app asks you to update it.
 
 Coming from the old Electron version? Install the new one over it: the installer removes the old app and keeps your settings.
 
