@@ -70,6 +70,25 @@
   font-size: 1.75rem;
 }
 
+/* choosing which ones go: the cover, dimmed, under the mark */
+.favourites .blank:has(img) {
+  color: var(--font-1);
+}
+
+.favourites .blank img {
+  position: absolute;
+  inset: 0;
+  opacity: 0.4;
+}
+
+.favourites .blank svg {
+  position: relative;
+}
+
+.favourites [aria-busy='true'] {
+  opacity: 0.4;
+}
+
 .genres {
   display: grid;
   gap: 14px;

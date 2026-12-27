@@ -1,8 +1,8 @@
 import './styles/Profile.css';
 
-import { faPlus, faUser } from '@fortawesome/free-solid-svg-icons';
+import { faPlus, faUser, faXmark } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { useContext, useEffect, useMemo, useState } from 'react';
+import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 
 import {
@@ -14,6 +14,7 @@ import { getAnimesByIds } from '../../modules/anilist/anilistApi';
 import { getAnimeExtras } from '../../modules/episodesInfo';
 import { onHistoryChange } from '../../modules/history';
 import { getLocale, t } from '../../modules/i18n';
+import { getTitle } from '../../modules/utils';
 import { viewerStats } from '../../modules/viewerStats';
 import { loadLibrary, watchedEpisodes } from '../../modules/watching';
 import { ListAnimeData } from '../../types/anilistAPITypes';
@@ -80,9 +81,12 @@ const Profile = () => {
   const { data: loaded } = useLoad(`favourites ${ids}`, () =>
     getAnimesByIds(ids),
   );
+  // when one goes the rest are asked for again: they stay on screen meanwhile
+  const shown = useRef(loaded);
+  shown.current = loaded ?? shown.current;
   const favourites = ids.map(
     (id) =>
-      loaded?.get(id) ??
+      shown.current?.get(id) ??
       library.data?.find(({ media }) => media.id === id)?.media ??
       null,
   );
@@ -102,6 +106,18 @@ const Profile = () => {
       alive = false;
     };
   }, [first?.id]);
+
+  /** the covers of the favourites take them out instead of opening them */
+  const [removing, setRemoving] = useState(false);
+  const [leaving, setLeaving] = useState<number>();
+  const remove = async (id: number) => {
+    if (leaving) return;
+    setLeaving(id);
+    const error = await toggleFavourite(id);
+    setLeaving(undefined);
+    if (error) toast.error(t(error));
+    else if (ids.length === 1) setRemoving(false);
+  };
 
   const stats = useMemo(
     () => library.data && viewerStats(library.data, watchedEpisodes),
@@ -208,13 +224,54 @@ const Profile = () => {
       </PageHead>
 
       <div className="covers sides">
-        <Section title={t('Favourites')}>
+        <Section
+          title={t('Favourites')}
+          aside={
+            ids.length > 0 && (
+              <button
+                type="button"
+                className={removing ? 'button' : 'button quiet'}
+                onClick={() => setRemoving(!removing)}
+              >
+                {t(removing ? 'Done' : 'Remove')}
+              </button>
+            )
+          }
+        >
           <div className="favourites">
             {Array.from({ length: MAX_FAVOURITES }, (_, index) => {
               const media = favourites[index];
+              // by its place: when one goes, the focus stays on the next
+              if (media && removing)
+                return (
+                  <button
+                    key={index}
+                    type="button"
+                    className="card"
+                    aria-label={`${t('Remove from favourites')}: ${getTitle(media)}`}
+                    aria-busy={leaving === media.id}
+                    // the second click of a double one falls on the next favourite
+                    onClick={({ detail }) => detail < 2 && remove(media.id!)}
+                  >
+                    <span className="picture blank">
+                      <img
+                        src={media.coverImage?.large}
+                        alt=""
+                        width={230}
+                        height={322}
+                      />
+                      <FontAwesomeIcon icon={faXmark} aria-hidden="true" />
+                    </span>
+                    <span className="title">{getTitle(media)}</span>
+                  </button>
+                );
+              // an id alone can be the number of a place: Cowboy Bebop is 1
               if (media)
                 return (
-                  <AnimeEntry key={media.id} listAnimeData={asEntry(media)} />
+                  <AnimeEntry
+                    key={`anime ${media.id}`}
+                    listAnimeData={asEntry(media)}
+                  />
                 );
               // chosen, but its data is on its way
               if (index < ids.length || !viewer)

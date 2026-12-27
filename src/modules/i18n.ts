@@ -169,6 +169,8 @@ const ES: Record<string, string> = {
   'Without an account, all of this stays only on this device.':
     'Sin cuenta, todo esto queda solo en este dispositivo.',
   Favourites: 'Favoritos',
+  Remove: 'Quitar',
+  Done: 'Listo',
   Choose: 'Elegir',
   'Choose a favourite': 'Elegir un favorito',
   'What you watch or add to your list appears here to choose from.':

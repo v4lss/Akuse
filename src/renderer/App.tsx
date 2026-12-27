@@ -124,8 +124,8 @@ export default function App() {
   }, []);
 
   const toggleFavourite = async (id: number) => {
-    // without the ones it already has, saving this one would delete them
-    const current = viewer ?? (await loadViewer().catch(() => null));
+    // the saved ones: with those on screen, a quick second change undid the first
+    const current = await loadViewer().catch(() => null);
     if (!current) return 'Your account could not be loaded.';
     const { favourites } = current;
     const without = favourites.filter((favourite) => favourite !== id);
