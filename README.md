@@ -68,6 +68,8 @@ Accounts use [Supabase](https://supabase.com). To use your own project, run `sup
 
 Animes that AniList does not have come from the `anime` table of the same project. `npm run catalog` compares AnimeAV1 with AniList and writes `supabase/anime.sql`; run that file in the SQL Editor too, and again whenever you want new ones.
 
+The language filter of the catalog uses `src/constants/dubbed.json`, the AniList ids of the anime dubbed in Latin Spanish. `npm run dubbed` makes it again (about 20 minutes, less after the first time); run it before a release to include the new dubs.
+
 To build the Windows installer: `npm run tauri:build` (output in `src-tauri/target/release/bundle/nsis`).
 
 ### Publishing a release

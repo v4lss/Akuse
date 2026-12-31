@@ -1,12 +1,13 @@
 import './styles/Catalog.css';
 
 import Store from 'electron-store';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
-import { FORMATS, GENRES, SEASONS, SORTS } from '../../constants/anilist';
+import { FORMATS, GENRES, SEASONS, SORTS, TAGS } from '../../constants/anilist';
 import { JAPANESE, searchFilteredAnime } from '../../modules/anilist/anilistApi';
 import { t } from '../../modules/i18n';
+import { knownLatino, latinoIds } from '../../modules/latinoCatalog';
 import { searchOwnAnimes } from '../../modules/ownCatalog';
 import { animeDataToListAnimeData } from '../../modules/utils';
 import { PageInfo } from '../../types/anilistGraphQLTypes';
@@ -18,7 +19,14 @@ import usePages, { Page } from '../hooks/usePages';
 
 const STORE = new Store();
 const HENTAI = 'Hentai';
-const NO_FILTERS = { season: '', year: '', format: '', sort: '' };
+const NO_FILTERS = {
+  language: '',
+  tag: '',
+  season: '',
+  year: '',
+  format: '',
+  sort: '',
+};
 
 /** every anime: by genre, with filters, or the ones that match what was searched */
 const Catalog = () => {
@@ -40,10 +48,20 @@ const Catalog = () => {
   }, [state]);
 
   const year = /^\d{4}$/.test(filters.year) ? filters.year : '';
+  // the ones found while browsing wait for the next time it is chosen
+  const language = useMemo(
+    () =>
+      filters.language &&
+      `${filters.language === 'LATINO' ? 'id_in' : 'id_not_in'}: [${latinoIds()}]`,
+    [filters.language],
+  );
   const sort = filters.sort || (title ? '' : 'POPULARITY_DESC');
   const query = [
     title && `search: ${JSON.stringify(title)}`,
     genre && `genre: "${genre}"`,
+    // 0 to 100: how much of the anime is about it
+    filters.tag && `tag: "${filters.tag}", minimumTagRank: 50`,
+    language,
     filters.season && `season: ${filters.season}`,
     year && `seasonYear: ${year}`,
     filters.format && `format: ${filters.format}`,
@@ -67,7 +85,7 @@ const Catalog = () => {
     const [found, own] = await Promise.all([
       searchFilteredAnime(asked, null, page),
       // the ones AniList does not have, once
-      page === 1
+      page === 1 && !filters.tag
         ? searchOwnAnimes({
             title,
             genre,
@@ -79,7 +97,13 @@ const Catalog = () => {
         : [],
     ]);
     return {
-      anime: animeDataToListAnimeData(found).concat(own),
+      anime: animeDataToListAnimeData(found).concat(
+        own.filter(
+          ({ media }) =>
+            !filters.language ||
+            !!knownLatino(media) === (filters.language === 'LATINO'),
+        ),
+      ),
       more: !!(found.pageInfo as PageInfo | undefined)?.hasNextPage,
     };
   };
@@ -91,6 +115,22 @@ const Catalog = () => {
       <header>
         <h1>{title ? t('Results for "{q}"', { q: title }) : t('Catalog')}</h1>
         <div className="filters">
+          <Select
+            ariaLabel={t('Language')}
+            options={[
+              { label: t('Any language'), value: '' },
+              { label: 'Latino', value: 'LATINO' },
+              { label: t('Subtitled only'), value: 'SUB' },
+            ]}
+            selectedValue={filters.language}
+            onChange={(chosen) => change({ language: chosen })}
+          />
+          <Select
+            ariaLabel={t('Tag')}
+            options={[{ label: t('Any tag'), value: '' }, ...TAGS]}
+            selectedValue={filters.tag}
+            onChange={(tag) => change({ tag })}
+          />
           <Select
             ariaLabel={t('Season')}
             options={[{ label: t('Any season'), value: '' }, ...SEASONS.slice(1)]}

@@ -1,5 +1,6 @@
 import Store from 'electron-store';
 
+import dubbed from '../constants/dubbed.json';
 import type { Media } from '../types/anilistGraphQLTypes';
 import { invoke } from '@tauri-apps/api/core';
 import { comparable as comparableJL } from './providers/animejl';
@@ -14,6 +15,9 @@ import { comparable } from './providers/henaojara';
  * days. None has MyAnimeList ids, so animes are matched by (normalized) title.
  * Animes checked when opening their page are remembered too and take
  * priority over the catalog.
+ *
+ * To filter by language AniList needs ids: constants/dubbed.json has them
+ * (`npm run dubbed`), and the ones found after that are added.
  */
 
 const STORE = new Store();
@@ -158,6 +162,22 @@ export const onSourceChanged = () => {
   listeners.forEach((listener) => listener());
 };
 
+const dubbedIds = new Set<number>(dubbed);
+
+const inCatalog = (media: Media) =>
+  dubbedIds.has(media.id!) ||
+  getTitles(media).some((title) => titles!.has(normalizeTitle(title)));
+
+/** AniList ids of the anime known to be dubbed */
+export const latinoIds = (): number[] => {
+  const ids = new Set(dubbedIds);
+  resultCache.forEach((latino, id) => latino && ids.add(id));
+  Object.entries(confirmed).forEach(([id, latino]) =>
+    latino ? ids.add(Number(id)) : ids.delete(Number(id)),
+  );
+  return [...ids];
+};
+
 /** whether the anime is known to be available in Español Latino */
 export const isLatino = (media?: Media): boolean => {
   if (!media?.id || !latinoSourceSelected) return false;
@@ -166,10 +186,7 @@ export const isLatino = (media?: Media): boolean => {
 
   if (!titles) return false;
   if (!resultCache.has(media.id))
-    resultCache.set(
-      media.id,
-      getTitles(media).some((title) => titles!.has(normalizeTitle(title))),
-    );
+    resultCache.set(media.id, inCatalog(media));
   return resultCache.get(media.id)!;
 };
 
@@ -180,5 +197,5 @@ export const isLatino = (media?: Media): boolean => {
 export const knownLatino = (media: Media): boolean | null => {
   if (media.id! in confirmed) return confirmed[media.id!];
   if (!titles) return null;
-  return getTitles(media).some((title) => titles!.has(normalizeTitle(title)));
+  return inCatalog(media);
 };

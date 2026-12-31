@@ -43,7 +43,7 @@ const page = async (path: string) =>
   readPageData(await request(`${SITE}${path}`));
 
 /** runs `task` over the items, three at a time to go easy on the site */
-const each = async <T>(items: T[], task: (item: T) => Promise<void>) => {
+export const each = async <T>(items: T[], task: (item: T) => Promise<void>) => {
   let next = 0;
   const worker = async () => {
     while (next < items.length) await task(items[next++]);
@@ -117,7 +117,7 @@ const loadMedia = async (slugs: string[]): Promise<AV1Media[]> => {
 
 /* AniList */
 
-const anilist = async (query: string, variables: object) => {
+export const anilist = async (query: string, variables: object) => {
   await sleep(2100); // 30 requests a minute
   const { data, errors } = await request('https://graphql.anilist.co', {
     method: 'POST',
